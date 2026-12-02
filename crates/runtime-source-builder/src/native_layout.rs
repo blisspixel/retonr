@@ -65,7 +65,7 @@ fn direct_regular_file(metadata: &fs::Metadata) -> bool {
     {
         use std::os::unix::fs::MetadataExt as _;
 
-        return metadata.is_file() && metadata.len() != 0 && metadata.nlink() == 1;
+        metadata.is_file() && metadata.len() != 0 && metadata.nlink() == 1
     }
     #[cfg(not(unix))]
     {
