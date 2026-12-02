@@ -256,7 +256,7 @@ fn hash_exact_member(
     {
         return Err(context.size_error());
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| ArtifactSetImportError::DigestMismatch)
 }
 

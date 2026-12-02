@@ -461,7 +461,7 @@ fn runtime_input_file_digest_inner(
     if current_bytes != expected_bytes {
         return Err(IsolationError::RuntimeInputObjectMismatch);
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| IsolationError::RuntimeInputObjectMismatch)
 }
 

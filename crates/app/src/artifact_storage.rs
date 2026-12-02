@@ -466,7 +466,7 @@ pub(crate) fn hash_exact_bytes(
     {
         return Err(ArtifactInventoryError::ConcurrentModification);
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| ArtifactInventoryError::ConcurrentModification)
 }
 

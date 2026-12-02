@@ -109,6 +109,6 @@ pub(super) fn derive_suite_pair_digest(
     hasher.update(candidate_a_json);
     hasher.update(length_b.to_be_bytes());
     hasher.update(candidate_b_json);
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| CandidateDeterministicCompilerError::ProjectedSuiteTooLarge)
 }

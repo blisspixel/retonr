@@ -220,7 +220,7 @@ fn copy_exact_bytes(
     {
         return Err(HelperFailure::ControlledBuildObjectMismatch);
     }
-    let digest = DomainDigest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = DomainDigest::from_sha256_digest(hasher.finalize())
         .map_err(|_| HelperFailure::ControlledBuildObjectMismatch)?;
     if digest != *expected_digest {
         return Err(HelperFailure::ControlledBuildObjectMismatch);

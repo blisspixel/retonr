@@ -305,5 +305,5 @@ fn phase_digest(domain: &[u8], bytes: &[u8]) -> Digest {
             .to_be_bytes(),
     );
     hasher.update(bytes);
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize())).expect("sha256 digest")
+    Digest::from_sha256_digest(hasher.finalize()).expect("sha256 digest")
 }

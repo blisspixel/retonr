@@ -229,7 +229,7 @@ impl<'store> GenerationCaseSourceLease<'store> {
         }
         ensure_active(cancellation)?;
         let mut trailing = [0_u8; 1];
-        let observed_digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+        let observed_digest = Digest::from_sha256_digest(hasher.finalize())
             .map_err(|_| GenerationCaseSourceLeaseError::SourceChanged)?;
         if opened
             .file

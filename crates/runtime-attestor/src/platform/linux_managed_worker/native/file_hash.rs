@@ -51,7 +51,7 @@ pub(super) fn hash_file(
     if total != expected_bytes {
         return Err(ManagedGenerationWorkerError::ObservationChanged);
     }
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_error| ManagedGenerationWorkerError::PlatformObservationFailed)?;
     Ok(ArtifactId::from_digest(digest))
 }

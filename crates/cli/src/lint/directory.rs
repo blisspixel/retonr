@@ -236,8 +236,7 @@ impl DirectoryLintReport {
                 skipped
                     .relative_path
                     .as_deref()
-                    .map(escape_inline_for_display)
-                    .unwrap_or_default(),
+                    .map_or_default(escape_inline_for_display),
                 skipped.reason
             );
         }

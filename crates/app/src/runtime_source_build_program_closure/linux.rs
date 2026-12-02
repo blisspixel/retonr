@@ -154,6 +154,5 @@ fn sequence_digest<'a>(values: impl IntoIterator<Item = &'a Digest>) -> Digest {
         hasher.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_be_bytes());
         hasher.update(bytes);
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
-        .expect("SHA-256 output is a valid digest")
+    Digest::from_sha256_digest(hasher.finalize()).expect("SHA-256 output is a valid digest")
 }

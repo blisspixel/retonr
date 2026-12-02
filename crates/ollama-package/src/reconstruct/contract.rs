@@ -145,8 +145,7 @@ pub(super) fn logical_binding_digest(plan: &OllamaManifestPlan) -> Reconstructio
         append_digest(&mut hasher, descriptor.digest());
         hasher.update(descriptor.size().to_be_bytes());
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
-        .map_err(|_| ReconstructionError::ModelContract)
+    Digest::from_sha256_digest(hasher.finalize()).map_err(|_| ReconstructionError::ModelContract)
 }
 
 fn artifact_member(

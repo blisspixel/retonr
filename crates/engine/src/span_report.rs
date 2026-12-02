@@ -286,9 +286,9 @@ fn structure_failures(source: &str, candidate: &str) -> Vec<SpanFailure> {
             Some(right[shared].at),
         );
     }
-    first_difference(source, candidate)
-        .map(|at| one_structure(source, candidate, SpanChange::Altered, Some(at), Some(at)))
-        .unwrap_or_default()
+    first_difference(source, candidate).map_or_default(|at| {
+        one_structure(source, candidate, SpanChange::Altered, Some(at), Some(at))
+    })
 }
 
 fn one_structure(

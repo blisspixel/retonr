@@ -231,7 +231,7 @@ where
     if remaining != 0 {
         return Err(RuntimeSourceBuildReportError::EvidenceSizeMismatch);
     }
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| RuntimeSourceBuildReportError::EvidenceRead)?;
     if &digest != expected_digest {
         return Err(RuntimeSourceBuildReportError::EvidenceDigestMismatch);

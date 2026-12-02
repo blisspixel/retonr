@@ -444,7 +444,7 @@ fn link_plan_digest(entries: &[PlannedEntry]) -> Result<DomainDigest, HelperFail
         }
         hasher.update([u8::from(link.deferred_proc_mtab)]);
     }
-    DomainDigest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    DomainDigest::from_sha256_digest(hasher.finalize())
         .map_err(|_| HelperFailure::BootstrapRootVerification)
 }
 

@@ -111,7 +111,7 @@ pub(super) fn snapshot_helper(
     {
         return Err(IsolationError::InvalidHelper);
     }
-    let digest = DomainDigest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = DomainDigest::from_sha256_digest(hasher.finalize())
         .map_err(|_error| IsolationError::InvalidHelper)?;
     if &digest != expected_digest {
         return Err(IsolationError::InvalidHelper);

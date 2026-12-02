@@ -75,7 +75,7 @@ fn append_u64(output: &mut Sha256, value: u64) {
 }
 
 fn finish_digest(output: Sha256) -> Digest {
-    Digest::from_sha256_hex(format!("{:x}", output.finalize()))
+    Digest::from_sha256_digest(output.finalize())
         .expect("SHA-256 output is canonical lowercase hexadecimal")
 }
 

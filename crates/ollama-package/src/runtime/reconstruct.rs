@@ -165,7 +165,7 @@ where
     if remaining != 0 {
         return Err(RuntimeReconstructionError::MemberSizeMismatch);
     }
-    let digest = rewrite_types::Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = rewrite_types::Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| RuntimeReconstructionError::InputRead)?;
     if &digest != member.digest() {
         return Err(RuntimeReconstructionError::MemberDigestMismatch);

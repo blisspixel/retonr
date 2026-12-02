@@ -249,6 +249,5 @@ fn sequence_digest<'a>(domain: &[u8], values: impl IntoIterator<Item = &'a [u8]>
         hasher.update(u64::try_from(value.len()).unwrap_or(u64::MAX).to_be_bytes());
         hasher.update(value);
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
-        .expect("SHA-256 formatting is valid")
+    Digest::from_sha256_digest(hasher.finalize()).expect("SHA-256 formatting is valid")
 }

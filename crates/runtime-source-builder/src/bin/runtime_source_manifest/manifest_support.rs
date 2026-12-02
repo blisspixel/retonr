@@ -56,7 +56,7 @@ pub(super) fn measure_file(path: &Path) -> Result<Measurement, ()> {
             .ok_or(())?;
         hasher.update(&buffer[..read]);
     }
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize())).map_err(|_| ())?;
+    let digest = Digest::from_sha256_digest(hasher.finalize()).map_err(|_| ())?;
     Ok(Measurement { byte_size, digest })
 }
 

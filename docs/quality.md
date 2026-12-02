@@ -55,7 +55,7 @@ defect. Phase exit language about critical defects refers to this policy.
 
 ### Language and toolchain
 
-- Rust 1.99.1 is the exact repository and release pin, reviewed on 2026-11-09
+- Rust 1.100.1 is the exact repository and release pin, reviewed on 2026-12-02
   against the official release blog. Toolchain updates target the newest patched
   stable release through a focused reviewed change.
 - Edition 2024 and Cargo resolver 3 are used.

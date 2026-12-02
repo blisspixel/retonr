@@ -391,7 +391,7 @@ where
     *total_bytes = total_bytes
         .checked_add(byte_size)
         .ok_or(RuntimePackageReviewV2Error::LimitExceeded)?;
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| RuntimePackageReviewV2Error::EvidenceRead)?;
     Ok(MeasuredEvidence {
         byte_size,

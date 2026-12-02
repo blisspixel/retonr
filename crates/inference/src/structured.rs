@@ -292,7 +292,7 @@ fn append_optional_u64(material: &mut Sha256, value: Option<u64>) {
 }
 
 fn finish_digest(material: Sha256) -> Digest {
-    Digest::from_sha256_hex(format!("{:x}", material.finalize()))
+    Digest::from_sha256_digest(material.finalize())
         .expect("SHA-256 output is canonical lowercase hexadecimal")
 }
 

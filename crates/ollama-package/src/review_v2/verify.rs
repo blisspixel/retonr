@@ -169,7 +169,7 @@ where
     if remaining != 0 {
         return Err(RuntimePackageReviewV2Error::EvidenceSizeMismatch);
     }
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| RuntimePackageReviewV2Error::EvidenceRead)?;
     if digest != item.digest {
         return Err(RuntimePackageReviewV2Error::EvidenceDigestMismatch);

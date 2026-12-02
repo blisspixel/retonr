@@ -233,7 +233,7 @@ pub(super) fn digest_bytes(
         hasher.update(chunk);
     }
     ensure_active(cancellation)?;
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| CandidateGenerationEvidenceBundleError::PlanMismatch)
 }
 

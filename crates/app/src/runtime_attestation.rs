@@ -168,7 +168,7 @@ fn hash_entrypoint(
     if total != opened.len() {
         return Err(RuntimeAttestationError::EntrypointChanged);
     }
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| RuntimeAttestationError::EntrypointChanged)?;
     Ok(EntrypointHash {
         digest,

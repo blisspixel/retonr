@@ -313,7 +313,7 @@ fn candidate_digest(
         hasher.update(chunk);
     }
     ensure_active(cancellation)?;
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize())).map_err(|_| compatibility_error())
+    Digest::from_sha256_digest(hasher.finalize()).map_err(|_| compatibility_error())
 }
 
 fn projected_suites(projected: Vec<ProjectedCase>) -> (EvaluationSuite, EvaluationSuite) {

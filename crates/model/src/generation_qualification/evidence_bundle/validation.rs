@@ -69,8 +69,7 @@ fn digest_parts(parts: &[&[u8]]) -> Digest {
     for part in parts {
         hasher.update(part);
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
-        .expect("SHA-256 formatter is canonical")
+    Digest::from_sha256_digest(hasher.finalize()).expect("SHA-256 formatter is canonical")
 }
 
 pub(super) fn validate_bundle(
