@@ -76,21 +76,22 @@ impl IdleProgram {
     pub(super) fn wait_until_live(&self, child: &mut Child) {
         let deadline = Instant::now() + Duration::from_secs(2);
         loop {
-            if child
-                .try_wait()
-                .expect("read idle process status")
-                .is_some()
-            {
-                panic!("idle process exited before its executable was live");
-            }
+            assert!(
+                child
+                    .try_wait()
+                    .expect("read idle process status")
+                    .is_none(),
+                "idle process exited before its executable was live"
+            );
             if std::fs::metadata(format!("/proc/{}/exe", child.id()))
                 .is_ok_and(|metadata| metadata.ino() == self.inode)
             {
                 return;
             }
-            if Instant::now() >= deadline {
-                panic!("idle process did not present the unaliased shell");
-            }
+            assert!(
+                Instant::now() < deadline,
+                "idle process did not present the unaliased shell"
+            );
             thread::sleep(Duration::from_millis(5));
         }
     }

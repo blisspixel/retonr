@@ -70,18 +70,21 @@ fn attach_retained_exec(command: &mut Command, program: OwnedFd, invocation: Pre
     // reference is reconstructed from an address.
     // `program` owns the executable descriptor until execveat. The closure only
     // invokes execveat and reads errno without allocation or locking. The
-    // pointer cast matches the libc signature and does not write the strings.
+    // argument pointers are not written.
     unsafe {
         command.pre_exec(move || {
             let mut arguments = [std::ptr::null(); MAXIMUM_ARGUMENT_POINTERS];
             let mut environment = [std::ptr::null(); MAXIMUM_ENVIRONMENT_POINTERS];
             invocation.arguments.write_pointers(&mut arguments);
             invocation.environment.write_pointers(&mut environment);
-            let _status = libc::execveat(
+            // `libc::execveat` exists for glibc only. Musl exposes the same
+            // call through `syscall`, which both targets build.
+            let _status = libc::syscall(
+                libc::SYS_execveat,
                 program.as_raw_fd(),
                 c"".as_ptr(),
-                arguments.as_ptr().cast(),
-                environment.as_ptr().cast(),
+                arguments.as_ptr(),
+                environment.as_ptr(),
                 libc::AT_EMPTY_PATH,
             );
             Err(io::Error::last_os_error())
