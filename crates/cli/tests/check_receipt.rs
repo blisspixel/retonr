@@ -86,7 +86,8 @@ fn receipt_records_digests_level_and_change_share_without_source_text() {
             .contains("schema_version")
     );
     let value: Value = serde_json::from_str(&text).expect("json");
-    assert_eq!(value["schema_version"], 1);
+    assert_eq!(value["schema_version"], 2);
+    assert!(value.get("semantic_note").is_none());
     assert_eq!(
         value["notice"],
         "The report is evidence of Retonr's process. It is not an authorship certificate, legal opinion, publisher approval, or proof of compliance."
@@ -194,7 +195,14 @@ fn dry_run_writes_the_receipt_and_not_the_document() {
     );
     let value: Value =
         serde_json::from_str(&fs::read_to_string(&receipt).expect("receipt")).expect("json");
+    assert_eq!(value["schema_version"], 2);
     assert_eq!(value["record"]["reason"], "semantic_uncertain");
+    assert!(
+        value["semantic_note"]
+            .as_str()
+            .expect("semantic note")
+            .contains("lint-flagged residue span")
+    );
     let source_digest = Digest::sha256(source_body.as_bytes());
     assert_eq!(
         value["record"]["source_digest"].as_str(),

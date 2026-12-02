@@ -97,6 +97,49 @@ fn checked_in_pairs_are_sorted_read_only_and_report_acceptance_or_abstention() {
 }
 
 #[test]
+fn a_wording_abstention_names_the_touch_up_limit_and_a_punctuation_pass_does_not() {
+    let (source, candidate) = roots();
+    write(
+        &source.path().join("wording.txt"),
+        "The team reviewed the data carefully, and it is important to note that 3 releases shipped.\n",
+    );
+    write(
+        &candidate.path().join("wording.txt"),
+        "The team reviewed the data carefully, and 3 releases shipped.\n",
+    );
+    write(&source.path().join("punct.txt"), "Hello world\n");
+    write(&candidate.path().join("punct.txt"), "Hello, world!\n");
+    let report = result(source.path(), candidate.path(), false);
+    let pairs = report["pairs"].as_array().expect("pairs");
+    let wording = pairs
+        .iter()
+        .find(|pair| pair["relative_path"] == "wording.txt")
+        .expect("wording pair");
+    let punct = pairs
+        .iter()
+        .find(|pair| pair["relative_path"] == "punct.txt")
+        .expect("punctuation pair");
+    assert_eq!(wording["record"]["reason"], "semantic_uncertain");
+    assert!(
+        wording["semantic_note"]
+            .as_str()
+            .expect("note")
+            .contains("lint-flagged residue span")
+    );
+    assert!(punct.get("semantic_note").is_none());
+    assert_eq!(punct["record"]["status"], "rewritten");
+    command(source.path(), candidate.path())
+        .args(["-f", "text"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "pair wording.txt status=abstained",
+        ))
+        .stdout(predicate::str::contains("semantic_note: touch-up accepts"))
+        .stdout(predicate::str::contains("important").not());
+}
+
+#[test]
 fn exact_relative_counterparts_are_required_and_missing_sides_are_visible() {
     let (source, candidate) = roots();
     write(&source.path().join("A.txt"), "Hello world\n");

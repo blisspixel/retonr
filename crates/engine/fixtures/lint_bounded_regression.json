@@ -9,6 +9,10 @@
     { "text": "\"Moreover\" Moreover Furthermore Additionally", "findings": 3 },
     { "text": "\"\u2014\" \u2014 \u2014 \u2014", "findings": 3 },
     { "text": "\u2705 \u2705", "findings": 0 },
-    { "text": "!!! !!!", "findings": 2 }
+    { "text": "!!! !!!", "findings": 2 },
+    { "text": "The report delves into the backlog.", "findings": 1 },
+    { "text": "Let's dive in!", "findings": 1 },
+    { "text": "We delved into the archive yesterday.", "findings": 0 },
+    { "text": "The children dive into the pool.", "findings": 0 }
   ]
 }

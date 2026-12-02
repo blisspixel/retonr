@@ -216,6 +216,36 @@ fn density_thresholds_preserve_every_unquoted_match_and_its_ordinal() {
 }
 
 #[test]
+fn delve_and_dive_in_families_report_the_phrase_and_leave_literal_uses() {
+    let sample = "In today's fast-paced world, it's important to note that our team delves into the rich tapestry of data. Furthermore, this is not just a tool, it's a game-changer. Let's dive in!";
+    let findings = lint_text(sample);
+    let evidence = findings
+        .iter()
+        .map(|finding| (finding.rule_id.as_str(), finding.evidence.as_str()))
+        .collect::<Vec<_>>();
+    assert!(
+        evidence.contains(&("ornamental_abstraction", "delves into")),
+        "{evidence:?}"
+    );
+    assert!(
+        evidence.contains(&("conversational_residue", "Let's dive in")),
+        "{evidence:?}"
+    );
+    assert!(
+        evidence
+            .iter()
+            .all(|(rule, text)| *rule != "canned_transition" && *text != "Furthermore"),
+        "{evidence:?}"
+    );
+    assert!(
+        evidence
+            .iter()
+            .all(|(_, text)| !text.to_ascii_lowercase().contains("not just")),
+        "{evidence:?}"
+    );
+}
+
+#[test]
 fn folded_residue_catches_common_assistant_lines_and_leaves_ordinary_prose() {
     let caught = [
         (
@@ -228,6 +258,13 @@ fn folded_residue_catches_common_assistant_lines_and_leaves_ordinary_prose() {
         ),
         ("It's important to note that we grew.", "throat_clearing"),
         ("Let's delve into the details.", "ornamental_abstraction"),
+        (
+            "The report delves into the backlog.",
+            "ornamental_abstraction",
+        ),
+        ("Let's dive in!", "conversational_residue"),
+        ("Let\u{2019}s dive in.", "conversational_residue"),
+        ("lets dive in", "conversational_residue"),
         (
             "This is a rich tapestry of ideas.",
             "ornamental_abstraction",
@@ -268,6 +305,15 @@ fn folded_residue_catches_common_assistant_lines_and_leaves_ordinary_prose() {
         "I am sure the gate held.",
         "We are certain the count matches.",
         "We delved into the archive yesterday.",
+        "John Delves filed the minutes.",
+        "The children dive into the pool before breakfast.",
+        "Take a deeper dive into the logs and record the count.",
+        "Let's dive into the details before the review.",
+        "Let's dive in the pool before lunch.",
+        "Let us dive in the pool before lunch.",
+        "The outlets dive in price after the notice.",
+        "She wrote, \"Let's dive in!\" and stopped.",
+        "The memo says \"delves into\" once.",
         "The game-changing update shipped.",
         "A seventeenth-century tapestry survived.",
         "Digital advertising landscape shifted last year.",

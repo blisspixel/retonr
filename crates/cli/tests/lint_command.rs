@@ -82,6 +82,43 @@ fn document_with_findings_detects_patterns() {
 }
 
 #[test]
+fn delve_and_dive_in_are_reported_and_literal_uses_stay_clean() {
+    let directory = tempdir().expect("tempdir");
+    let draft = directory.path().join("draft.txt");
+    fs::write(
+        &draft,
+        "In today's fast-paced world, it's important to note that our team delves into the rich tapestry of data. Furthermore, this is not just a tool, it's a game-changer. Let's dive in!\n",
+    )
+    .expect("write draft");
+
+    Command::cargo_bin("retonr")
+        .expect("compiled retonr binary")
+        .args(["--format", "text", "lint"])
+        .arg(&draft)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("ornamental_abstraction"))
+        .stdout(predicate::str::contains("delves into"))
+        .stdout(predicate::str::contains("conversational_residue"))
+        .stdout(predicate::str::contains("Let's dive in"))
+        .stdout(predicate::str::contains("Furthermore").not());
+
+    let literal = directory.path().join("literal.txt");
+    fs::write(
+        &literal,
+        "We delved into the archive yesterday. The children dive into the pool. John Delves filed the minutes.\n",
+    )
+    .expect("write literal prose");
+    Command::cargo_bin("retonr")
+        .expect("compiled retonr binary")
+        .args(["--format", "text", "lint"])
+        .arg(&literal)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("clean       no findings"));
+}
+
+#[test]
 fn comparative_lint_reports_resolution_and_improvement() {
     let directory = tempdir().expect("tempdir");
     let source = directory.path().join("source.txt");

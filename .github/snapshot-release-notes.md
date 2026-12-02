@@ -7,6 +7,15 @@ Milestone 0.2 is still in progress, and no milestone has been released.
 
 ## Changes in this snapshot
 
+- `retonr lint` matches the collocation `delves into` and a sentence-final
+  `Let's dive in` or `lets dive in`. Past-tense `delved into`, a bare `dive into`,
+  and `dive in` followed by another word stay unmatched. A quoted phrase stays
+  unmatched. Lint still makes no authorship or detector claim.
+- A `semantic_uncertain` abstention includes `semantic_note`. Touch-up accepts
+  punctuation and capitalization only. Removing or replacing a word, including a
+  lint-flagged residue span, stays an abstention until a wider edit level is
+  enforced. The note does not echo the changed words. Receipt schema 2 carries
+  the same note. Schema 1 had no semantic note.
 - `retonr lint` findings include the family id and a phrase span. Text output
   prints `line N col M` and escapes the evidence. Single-sentence families also
   match bounded variants. Dashes (em dash, en dash, and ` -- `), a bounded emoji
@@ -63,9 +72,10 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   one-line fidelity receipt. Usage errors name the bad argument, print a usage
   line, and point at help. The read-only TUI status uses the same verdict word
   and the first located span. JSON keeps the versioned record.
-- `retonr check --receipt PATH` writes receipt schema 1 only when asked. The
+- `retonr check --receipt PATH` writes receipt schema 2 only when asked. The
   file nests the rewrite record at schema 2 and adds the tool version, commit,
-  UTC time, effective edit level, and the two change percentages. Its notice
+  UTC time, effective edit level, the two change percentages, and
+  `semantic_note` when the check abstains on a wording change. Its notice
   says: "The report is evidence of Retonr's process. It is not an authorship
   certificate, legal opinion, publisher approval, or proof of compliance." The
   file contains no source text. Omitting the flag writes no receipt.

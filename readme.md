@@ -120,7 +120,9 @@ original. `check` enforces only `touch-up`, the lightest copy-edit tier. A light
 is not designed to, and is not claimed to, remove a provider mark, and Retonr does
 not test for one. Larger `--edit-level` tiers (`voice-pass`, `rewrite`,
 `reconstruct`) are opt-in, are not yet enforced, and currently report `touch-up`
-as effective. Optional character
+as effective. A wording change abstains with `semantic_uncertain`. The report's
+`semantic_note` says that this evaluator accepts punctuation and capitalization
+only, including when the change only removes a lint-flagged residue span. Optional character
 budget, expansion ceiling, line budget, and `--max-change-pct` flags enforce caller
 limits. The change share is always reported. `--style-sample` adds an in-memory
 style-feature distance, stores nothing, and cannot accept a candidate. Read-only folder checks pair documents by exact
