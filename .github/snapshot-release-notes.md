@@ -13,6 +13,7 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   RUSTSEC-2026-0592. The Rust toolchain pin is 1.100.1. sha2 is 0.11.3 and
   clap_mangen is 0.3.4. pin-project-lite is 0.2.19; 0.2.17 was yanked
   because it could accept syntax that bypasses the pin drop guarantee.
+  flate2 is 1.1.11, toml is 1.1.6, and winsafe is 0.0.29.
   Documentation checks install Node.js 26.14.0. Retained Linux
   execution calls `syscall(SYS_execveat)` because rustix 1.1.6 no longer
   exposes `runtime::execveat`, and musl has no `libc::execveat` wrapper.
