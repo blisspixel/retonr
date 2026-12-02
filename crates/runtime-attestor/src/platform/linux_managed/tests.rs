@@ -84,7 +84,7 @@ fn incomplete_managed_listener_snapshots_retry_selectively_within_the_bound() {
 
 use super::{
     process_start_token,
-    test_support::{expect_native, uncontrolled_access_denied},
+    test_support::{IdleProgram, expect_native, uncontrolled_access_denied},
 };
 use crate::{
     AttachedProcessEvidenceClass, AttachedProcessLaunchMode, AttachedProcessLease,
@@ -143,13 +143,12 @@ fn visible_holder_must_be_the_exact_expected_outer_pid() {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("bind listener");
     let endpoint = ListenerEndpoint::new(listener.local_addr().expect("listener address"))
         .expect("valid endpoint");
-    let mut child = Command::new("/bin/sleep")
-        .arg("30")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("spawn target-shaped child");
+    // `/bin/sleep` on Ubuntu 26.04 is a hard link to the uutils multicall binary.
+    // The attestor rejects that alias before it compares the listener owner, so
+    // the fixture uses one unaliased shell image and waits until that image is live.
+    let program = IdleProgram::unaliased_shell();
+    let mut child = program.spawn_blocked();
+    program.wait_until_live(&mut child);
     let expected = expectation_for(child.id(), 0, 0, 0, 0);
     let result = NativeManagedLinuxProcessObserver.attach(
         endpoint,
@@ -163,10 +162,11 @@ fn visible_holder_must_be_the_exact_expected_outer_pid() {
     if uncontrolled_access_denied(&result) {
         return;
     }
-    assert!(matches!(
-        result,
-        Err(AttachedProcessWitnessError::ListenerRebound)
-    ));
+    match result {
+        Err(AttachedProcessWitnessError::ListenerRebound) => {}
+        Err(error) => panic!("listener held by another pid must be ListenerRebound, got {error}"),
+        Ok(_lease) => panic!("listener held by another pid must be ListenerRebound, got a lease"),
+    }
 }
 
 #[test]

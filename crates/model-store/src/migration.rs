@@ -162,7 +162,7 @@ impl ExistingStoreMigration {
         if cancel_check() {
             return Err(StoreError::BackupCancelled);
         }
-        let (snapshot, snapshot_bytes) =
+        let (mut snapshot, snapshot_bytes) =
             snapshot_locked_source(&self.backup_source, maximum_bytes, &mut cancel_check)?;
         let serialized = snapshot.serialize(MAIN_DB)?;
         let serialized_bytes =

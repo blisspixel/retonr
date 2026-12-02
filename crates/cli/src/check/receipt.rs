@@ -21,8 +21,11 @@ use crate::{
     failure::RunFailure,
 };
 
-/// Receipt contract version. Version 1 nests the rewrite record at schema 2.
-pub(super) const SCHEMA_VERSION: u32 = 1;
+/// Receipt contract version.
+///
+/// Version 2 adds optional `semantic_note` when the literal evaluator abstains.
+/// Version 1 nested the rewrite record at schema 2 and had no semantic note.
+pub(super) const SCHEMA_VERSION: u32 = 2;
 
 /// Process limit copied from the provenance policy. It is not a product promise.
 pub(super) const NOTICE: &str = "The report is evidence of Retonr's process. It is not an authorship certificate, legal opinion, publisher approval, or proof of compliance.";
@@ -49,6 +52,8 @@ struct EditReceipt<'a> {
     edit_level_requested: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     edit_level_note: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    semantic_note: Option<&'static str>,
     changed_token_pct: u8,
     changed_char_pct: u8,
 }
@@ -101,6 +106,7 @@ pub(super) fn write(
         edit_level_effective: facts.fidelity.edit_level_effective,
         edit_level_requested: facts.fidelity.edit_level_requested,
         edit_level_note: facts.fidelity.note,
+        semantic_note: super::report::semantic_note(record.reason),
         changed_token_pct: facts.changed_token_pct,
         changed_char_pct: facts.changed_char_pct,
     };

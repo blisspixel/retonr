@@ -13,6 +13,12 @@ run, including tag characters and variation selectors. Those runs may still be
 kept or removed. A source that already contains a hard control, bidi mark, or
 zero-width joiner stays byte-identical. A `semantic_uncertain` abstention names
 the first changed literal token as a line and column and does not echo the token.
+The check report and receipt schema 2 add `semantic_note` for that abstention:
+touch-up still accepts punctuation and capitalization only, so removing or
+replacing a word, including a lint-flagged residue span, stays an abstention.
+Editorial lint matches the collocation `delves into` and a sentence-final
+`Let's dive in` or `lets dive in`. Past-tense `delved into`, a bare `dive into`,
+and `dive in` followed by another word stay unmatched.
 JSON errors for an unreadable input include `input_role`, and selected policy
 refusals include a stable `reason`. `retonr inspect` counts tag characters on
 their own, and opt-in `--locate` and `--decode-tags` report positions and an
@@ -1005,6 +1011,9 @@ semantics, nor qualification.
   bounded emoji set, stacked single-token tricolons, and contrastive "not
   just/merely/only" formulas use a short-document floor and a per-1,000-word
   rate. Emoji matching is that block list, not the Unicode emoji property.
+  Folded residue also matches `delves into` and a sentence-final `Let's dive in`
+  or `lets dive in`. It does not match past-tense `delved into`, a name such as
+  `Delves`, a bare `dive into`, or `dive in` followed by another word.
   `crates/eval/fixtures/lint_held_out.json` reports per-family recall and a
   false-positive rate for an independent set. Those rates are not an
   authorship or detector score.

@@ -22,6 +22,19 @@ pub(crate) struct FidelityReport {
     pub note: Option<&'static str>,
 }
 
+/// Shown when the literal evaluator abstains on a wording change.
+pub(crate) const SEMANTIC_TOUCH_UP_NOTE: &str = "touch-up accepts punctuation and capitalization only. Removing or replacing a word, including a lint-flagged residue span, stays an abstention until a wider edit level is enforced.";
+
+/// Names the touch-up wording limit when the literal evaluator abstains.
+#[must_use]
+pub(crate) const fn semantic_note(reason: Option<ReasonCode>) -> Option<&'static str> {
+    if matches!(reason, Some(ReasonCode::SemanticUncertain)) {
+        Some(SEMANTIC_TOUCH_UP_NOTE)
+    } else {
+        None
+    }
+}
+
 /// Builds the check report's effective-level fields.
 #[must_use]
 pub(crate) fn fidelity_for(level: Option<EditLevel>) -> FidelityReport {
@@ -136,6 +149,7 @@ fn render(
                         .fidelity
                         .and_then(|item| item.edit_level_requested),
                     edit_level_note: context.fidelity.and_then(|item| item.note),
+                    semantic_note: semantic_note(record.reason),
                     changed_token_pct: context.measurement.map(|item| item.changed_token_pct),
                     changed_char_pct: context.measurement.map(|item| item.changed_char_pct),
                     style_distance: context.measurement.and_then(|item| item.style_distance),
@@ -163,6 +177,8 @@ struct DocumentReport<'a> {
     edit_level_requested: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     edit_level_note: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    semantic_note: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     changed_token_pct: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -216,6 +232,9 @@ fn render_text(record: &RewriteRecord, context: &ReportContext<'_>) -> String {
         if let Some(note) = fidelity.note {
             let _ = writeln!(text, "note: {note}");
         }
+    }
+    if let Some(note) = semantic_note(record.reason) {
+        let _ = writeln!(text, "semantic_note: {note}");
     }
     let _ = writeln!(text, "candidates: {}", record.assessments.len());
     let _ = writeln!(text, "eligible_candidates: {eligible}");
@@ -443,5 +462,19 @@ pub(crate) const fn reason_name(reason: ReasonCode) -> &'static str {
         ReasonCode::ReassemblyVerification => "reassembly_verification",
         ReasonCode::Cancelled => "cancelled",
         ReasonCode::UnsupportedAtomicity => "unsupported_atomicity",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rewrite_types::ReasonCode;
+
+    use super::semantic_note;
+
+    #[test]
+    fn wording_abstention_is_the_only_semantic_note() {
+        assert!(semantic_note(Some(ReasonCode::SemanticUncertain)).is_some());
+        assert!(semantic_note(Some(ReasonCode::ProtectedValueChanged)).is_none());
+        assert!(semantic_note(None).is_none());
     }
 }

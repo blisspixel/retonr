@@ -551,6 +551,9 @@ fn semantic_abstention_locates_the_changed_word_without_echoing_it() {
     assert!(stdout.contains("abstained   original kept unchanged"));
     assert!(stdout.contains("reason: semantic_uncertain"));
     assert!(stdout.contains("line 2 col 33: word_changed altered"));
+    assert!(
+        stdout.contains("semantic_note: touch-up accepts punctuation and capitalization only.")
+    );
     assert!(stderr.contains("no diff: the original was kept"));
     assert!(!stdout.contains("which"));
     assert!(!stdout.contains("better"));
@@ -673,8 +676,46 @@ fn change_share_fixtures_honor_the_optional_budget_and_keep_style_out_of_accepta
     let lexical = String::from_utf8(lexical).expect("utf-8");
     assert!(lexical.contains("\"status\": \"abstained\""));
     assert!(lexical.contains("\"reason\": \"semantic_uncertain\""));
+    assert!(lexical.contains("\"semantic_note\":"));
+    assert!(lexical.contains("lint-flagged residue span"));
     assert!(lexical.contains("style-feature-distance-v1"));
     assert!(!lexical.contains("bird"));
+}
+
+#[test]
+fn removing_a_lint_flagged_span_abstains_and_names_the_touch_up_limit() {
+    let directory = tempdir().expect("temporary directory");
+    let source = directory.path().join("s.txt");
+    let candidate = directory.path().join("c.txt");
+    let source_body = "The team reviewed the data carefully, and it is important to note that 3 releases shipped.\n";
+    let candidate_body = "The team reviewed the data carefully, and 3 releases shipped.\n";
+    fs::write(&source, source_body).expect("write source");
+    fs::write(&candidate, candidate_body).expect("write candidate");
+
+    Command::cargo_bin("retonr")
+        .expect("compiled CLI")
+        .args(["--format", "text", "lint"])
+        .arg(&source)
+        .arg("--candidate")
+        .arg(&candidate)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("strict improvement: true"));
+
+    let text = Command::cargo_bin("retonr")
+        .expect("compiled CLI")
+        .args(["--format", "text", "check"])
+        .arg(&source)
+        .arg(&candidate)
+        .output()
+        .expect("run check");
+    let stdout = String::from_utf8(text.stdout).expect("stdout");
+    assert!(text.status.success(), "abstention exits 0");
+    assert!(stdout.contains("abstained   original kept unchanged"));
+    assert!(stdout.contains("reason: semantic_uncertain"));
+    assert!(stdout.contains("lint-flagged residue span"));
+    assert!(!stdout.contains("important"));
+    assert!(!stdout.contains("releases"));
 }
 
 #[test]

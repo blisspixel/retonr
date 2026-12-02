@@ -94,7 +94,9 @@ term differs), `structure_changed` (paragraph or newline shape differs),
 source did not already contain), and `semantic_uncertain` (the literal token
 sequence changed). Those four list the failed span as `line`, `column`, and kind.
 A wording change reports `word_changed` at the first differing token and does not
-echo that token. The report does not echo the protected text. A sign, fraction
+echo that token. It also prints `semantic_note`: touch-up accepts punctuation and
+capitalization only, so removing or replacing a word, including a lint-flagged
+residue span, stays an abstention until a wider edit level is enforced. The report does not echo the protected text. A sign, fraction
 slash, or comparison operator is part of the protected quantity.
 
 The check report names the semantic evaluator `literal-token-sequence-v1` and
@@ -110,9 +112,10 @@ not abstain. `--style-sample PATH` pools authorized samples in memory and report
 authorship verdict, and it does not accept or rank a candidate. Sample text is
 not copied into the report. The text report, including a directory check,
 leads with a verdict, wraps to the terminal, and ends a check with a fidelity
-receipt. `retonr check --receipt PATH` also writes receipt schema 1, a separate
+receipt. `retonr check --receipt PATH` also writes receipt schema 2, a separate
 file. It nests the rewrite record at schema 2 and adds the tool version, commit,
-UTC time, effective edit level, and `changed_token_pct` and `changed_char_pct`.
+UTC time, effective edit level, `changed_token_pct`, `changed_char_pct`, and
+`semantic_note` when the literal evaluator abstains.
 The notice says the report is evidence of Retonr's process and is not an
 authorship certificate. The file contains no source text and is not written into
 the output document. Omitting the flag writes no receipt. `--dry-run` still
@@ -180,7 +183,9 @@ retonr lint source.txt --candidate candidate.txt --fail-on-findings
 Text output names `line N col M` for each finding and escapes the matched phrase.
 JSON includes the family id and that phrase span. A clean result is not an
 authorship or detector result. Dashes, emoji, stacked tricolons, and contrastive
-formulas are density checks: a few in a long document stay quiet.
+formulas are density checks: a few in a long document stay quiet. Lint matches
+`delves into` and a sentence-final `Let's dive in` or `lets dive in`. It leaves
+`delved into`, `dive into`, and `dive in` followed by another word unmatched.
 
 Folder reports sort documents by portable relative path and include skipped-entry
 reasons. Recursion is explicit; hidden entries, build directories, links, and

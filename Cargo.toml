@@ -32,7 +32,7 @@ assert_cmd = "2.2.2"
 bytes = "1.12.1"
 cargo-lock = { version = "=11.1.0", default-features = false }
 cap-fs-ext = { version = "4.0.2", default-features = false }
-cap-primitives = "4.0.2"
+cap-primitives = "4.0.3"
 clap = { version = "4.6.0", features = ["derive", "env", "wrap_help"] }
 clap_complete = "4.6.9"
 clap_mangen = "0.2.33"
@@ -54,8 +54,8 @@ ratatui = { version = "=0.30.2", default-features = false, features = ["crosster
 regex = "1.11.2"
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "stream"] }
 ring = "=0.17.14"
-rusqlite = { version = "0.40.2", default-features = false, features = ["backup", "bundled", "serialize"] }
-rustix = { version = "1.1.4", features = ["fs"] }
+rusqlite = { version = "0.43.0", default-features = false, features = ["backup", "bundled", "serialize"] }
+rustix = { version = "1.1.6", features = ["fs"] }
 same-file = "1.0.6"
 winx = "0.36.4"
 windows-sys = "0.61.2"

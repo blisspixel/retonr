@@ -20,6 +20,8 @@ struct FoldedPattern {
     message: &'static str,
     line_start: bool,
     whole_word: bool,
+    /// The match must close the sentence, so a following word stays unmatched.
+    sentence_end: bool,
 }
 
 pub(crate) fn check_folded_residue(
@@ -44,107 +46,175 @@ pub(crate) fn check_folded_residue(
     }
 }
 
+const fn residue(
+    pattern: &'static str,
+    rule: RuleCatalog,
+    message: &'static str,
+    line_start: bool,
+    whole_word: bool,
+    sentence_end: bool,
+) -> FoldedPattern {
+    FoldedPattern {
+        pattern,
+        rule,
+        message,
+        line_start,
+        whole_word,
+        sentence_end,
+    }
+}
+
+const OPENING: &str = "Conversational residue opening";
+const CLOSING: &str = "Conversational residue closing";
+const THROAT: &str = "Non-substantive throat-clearing preamble";
+const ORNAMENT: &str = "Ornamental metaphorical abstraction";
+const PUFFERY: &str = "Promotional puffery and unsubstantiated superlatives";
+
+// "delves into" is the present-tense collocation. Past-tense "delved into"
+// stays unmatched because ordinary narrative uses it, and a bare "delves"
+// would flag names. "let's dive in" must end the sentence so "dive in the
+// pool" and "dive into" stay unmatched.
+static FOLDED_PATTERNS: &[FoldedPattern] = &[
+    residue(
+        "certainly",
+        RuleCatalog::ConversationalResidue,
+        OPENING,
+        true,
+        true,
+        false,
+    ),
+    residue(
+        "sure",
+        RuleCatalog::ConversationalResidue,
+        OPENING,
+        true,
+        true,
+        false,
+    ),
+    residue(
+        "great question",
+        RuleCatalog::ConversationalResidue,
+        OPENING,
+        true,
+        true,
+        false,
+    ),
+    residue(
+        "i hope this helps",
+        RuleCatalog::ConversationalResidue,
+        CLOSING,
+        false,
+        false,
+        false,
+    ),
+    residue(
+        "let me know if",
+        RuleCatalog::ConversationalResidue,
+        CLOSING,
+        false,
+        false,
+        false,
+    ),
+    residue(
+        "here's a revised version",
+        RuleCatalog::ConversationalResidue,
+        OPENING,
+        false,
+        false,
+        false,
+    ),
+    residue(
+        "here is a revised version",
+        RuleCatalog::ConversationalResidue,
+        OPENING,
+        false,
+        false,
+        false,
+    ),
+    residue(
+        "as an ai language model",
+        RuleCatalog::ConversationalResidue,
+        OPENING,
+        false,
+        false,
+        false,
+    ),
+    residue(
+        "it's important to note",
+        RuleCatalog::ThroatClearing,
+        THROAT,
+        false,
+        false,
+        false,
+    ),
+    residue(
+        "it is important to note",
+        RuleCatalog::ThroatClearing,
+        THROAT,
+        false,
+        false,
+        false,
+    ),
+    residue(
+        "delve",
+        RuleCatalog::OrnamentalAbstraction,
+        ORNAMENT,
+        false,
+        true,
+        false,
+    ),
+    residue(
+        "delves into",
+        RuleCatalog::OrnamentalAbstraction,
+        ORNAMENT,
+        false,
+        true,
+        false,
+    ),
+    residue(
+        "rich tapestry",
+        RuleCatalog::OrnamentalAbstraction,
+        ORNAMENT,
+        false,
+        false,
+        false,
+    ),
+    residue(
+        "game-changer",
+        RuleCatalog::PromotionalPuffery,
+        PUFFERY,
+        false,
+        true,
+        false,
+    ),
+    residue(
+        "game changer",
+        RuleCatalog::PromotionalPuffery,
+        PUFFERY,
+        false,
+        true,
+        false,
+    ),
+    residue(
+        "let's dive in",
+        RuleCatalog::ConversationalResidue,
+        OPENING,
+        false,
+        true,
+        true,
+    ),
+    residue(
+        "lets dive in",
+        RuleCatalog::ConversationalResidue,
+        OPENING,
+        false,
+        true,
+        true,
+    ),
+];
+
 fn folded_patterns() -> &'static [FoldedPattern] {
-    &[
-        FoldedPattern {
-            pattern: "certainly",
-            rule: RuleCatalog::ConversationalResidue,
-            message: "Conversational residue opening",
-            line_start: true,
-            whole_word: true,
-        },
-        FoldedPattern {
-            pattern: "sure",
-            rule: RuleCatalog::ConversationalResidue,
-            message: "Conversational residue opening",
-            line_start: true,
-            whole_word: true,
-        },
-        FoldedPattern {
-            pattern: "great question",
-            rule: RuleCatalog::ConversationalResidue,
-            message: "Conversational residue opening",
-            line_start: true,
-            whole_word: true,
-        },
-        FoldedPattern {
-            pattern: "i hope this helps",
-            rule: RuleCatalog::ConversationalResidue,
-            message: "Conversational residue closing",
-            line_start: false,
-            whole_word: false,
-        },
-        FoldedPattern {
-            pattern: "let me know if",
-            rule: RuleCatalog::ConversationalResidue,
-            message: "Conversational residue closing",
-            line_start: false,
-            whole_word: false,
-        },
-        FoldedPattern {
-            pattern: "here's a revised version",
-            rule: RuleCatalog::ConversationalResidue,
-            message: "Conversational residue opening",
-            line_start: false,
-            whole_word: false,
-        },
-        FoldedPattern {
-            pattern: "here is a revised version",
-            rule: RuleCatalog::ConversationalResidue,
-            message: "Conversational residue opening",
-            line_start: false,
-            whole_word: false,
-        },
-        FoldedPattern {
-            pattern: "as an ai language model",
-            rule: RuleCatalog::ConversationalResidue,
-            message: "Conversational residue opening",
-            line_start: false,
-            whole_word: false,
-        },
-        FoldedPattern {
-            pattern: "it's important to note",
-            rule: RuleCatalog::ThroatClearing,
-            message: "Non-substantive throat-clearing preamble",
-            line_start: false,
-            whole_word: false,
-        },
-        FoldedPattern {
-            pattern: "it is important to note",
-            rule: RuleCatalog::ThroatClearing,
-            message: "Non-substantive throat-clearing preamble",
-            line_start: false,
-            whole_word: false,
-        },
-        FoldedPattern {
-            pattern: "delve",
-            rule: RuleCatalog::OrnamentalAbstraction,
-            message: "Ornamental metaphorical abstraction",
-            line_start: false,
-            whole_word: true,
-        },
-        FoldedPattern {
-            pattern: "rich tapestry",
-            rule: RuleCatalog::OrnamentalAbstraction,
-            message: "Ornamental metaphorical abstraction",
-            line_start: false,
-            whole_word: false,
-        },
-        FoldedPattern {
-            pattern: "game-changer",
-            rule: RuleCatalog::PromotionalPuffery,
-            message: "Promotional puffery and unsubstantiated superlatives",
-            line_start: false,
-            whole_word: true,
-        },
-        FoldedPattern {
-            pattern: "game changer",
-            rule: RuleCatalog::PromotionalPuffery,
-            message: "Promotional puffery and unsubstantiated superlatives",
-            line_start: false,
-            whole_word: true,
-        },
-    ]
+    FOLDED_PATTERNS
 }
 
 fn scan_pattern(
@@ -166,6 +236,7 @@ fn scan_pattern(
                 pattern.line_start,
                 pattern.whole_word,
             )
+            && (!pattern.sentence_end || sentence_closed(text, end))
         {
             add_finding(
                 findings,
@@ -256,6 +327,15 @@ fn accept_match(
         return false;
     }
     true
+}
+
+/// True when the match ends the sentence: end of text, a line break, or punctuation.
+fn sentence_closed(text: &str, end: usize) -> bool {
+    let rest = text[end..].trim_start_matches([' ', '\t']);
+    matches!(
+        rest.chars().next(),
+        None | Some('\n' | '\r' | '.' | '!' | '?' | ':' | ';' | ',')
+    )
 }
 
 fn exact_covers(text: &str, quotes: &[Range<usize>]) -> Vec<(usize, usize)> {

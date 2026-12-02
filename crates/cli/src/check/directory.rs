@@ -165,6 +165,7 @@ fn build_report(
         )?;
         report.abstained_count += usize::from(checked.record.status == RewriteStatus::Abstained);
         report.pairs.push(PairReport {
+            semantic_note: crate::check::report::semantic_note(checked.record.reason),
             relative_path: source.relative_path,
             record: checked.record,
             changed_token_pct: checked.change.changed_token_pct,

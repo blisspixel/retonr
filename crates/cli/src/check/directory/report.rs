@@ -25,6 +25,8 @@ pub(super) struct PairReport {
     pub(super) changed_word_count: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) style_distance: Option<StyleDistance>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) semantic_note: Option<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -148,6 +150,9 @@ impl DirectoryCheckReport {
                     "  reason: {}",
                     crate::check::report::reason_name(reason)
                 );
+            }
+            if let Some(note) = pair.semantic_note {
+                let _ = writeln!(text, "  semantic_note: {note}");
             }
             let _ = writeln!(text, "  changed_token_pct: {}", pair.changed_token_pct);
             let _ = writeln!(text, "  changed_char_pct: {}", pair.changed_char_pct);
