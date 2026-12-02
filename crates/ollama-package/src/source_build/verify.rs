@@ -136,7 +136,7 @@ where
     if remaining != 0 {
         return Err(RuntimeSourceBuildInputError::ComponentSizeMismatch);
     }
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| RuntimeSourceBuildInputError::ComponentRead)?;
     if &digest != component.digest() {
         return Err(RuntimeSourceBuildInputError::ComponentDigestMismatch);

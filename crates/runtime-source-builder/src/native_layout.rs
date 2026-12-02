@@ -61,18 +61,16 @@ fn verify_install(installed: &Path) -> Result<(), BuildError> {
 }
 
 fn direct_regular_file(metadata: &fs::Metadata) -> bool {
-    if !metadata.is_file() || metadata.len() == 0 {
-        return false;
-    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt as _;
 
-        if metadata.nlink() != 1 {
-            return false;
-        }
+        metadata.is_file() && metadata.len() != 0 && metadata.nlink() == 1
     }
-    true
+    #[cfg(not(unix))]
+    {
+        metadata.is_file() && metadata.len() != 0
+    }
 }
 
 const NATIVE_MEMBERS: [NativeMemberSpec; 31] = [

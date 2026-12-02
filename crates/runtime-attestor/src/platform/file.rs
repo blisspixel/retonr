@@ -51,6 +51,6 @@ pub(super) fn hash_opened_file(
     if total != expected_bytes {
         return Err(AttachedProcessWitnessError::EntrypointChanged);
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_error| AttachedProcessWitnessError::EntrypointChanged)
 }

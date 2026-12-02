@@ -408,8 +408,7 @@ fn descriptor_mapping_digest(plan: &OllamaManifestPlan) -> Digest {
         plan.raw_manifest_digest(),
         plan.raw_manifest_size(),
     );
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
-        .expect("SHA-256 output is a valid digest")
+    Digest::from_sha256_digest(hasher.finalize()).expect("SHA-256 output is a valid digest")
 }
 
 fn append_mapping(

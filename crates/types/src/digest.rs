@@ -15,7 +15,16 @@ impl Digest {
     #[must_use]
     pub fn sha256(bytes: &[u8]) -> Self {
         let digest = Sha256::digest(bytes);
-        Self(format!("{digest:x}"))
+        Self(lowercase_hex(digest.as_ref()))
+    }
+
+    /// Parses a raw SHA-256 digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DigestError`] unless `bytes` is exactly 32 octets.
+    pub fn from_sha256_digest(bytes: impl AsRef<[u8]>) -> Result<Self, DigestError> {
+        Self::from_sha256_hex(lowercase_hex(bytes.as_ref()))
     }
 
     /// Parses a canonical lowercase hexadecimal SHA-256 digest.
@@ -54,6 +63,16 @@ impl<'de> Deserialize<'de> for Digest {
     }
 }
 
+fn lowercase_hex(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut encoded = String::with_capacity(bytes.len().saturating_mul(2));
+    for byte in bytes {
+        encoded.push(char::from(DIGITS[usize::from(byte >> 4)]));
+        encoded.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
+    }
+    encoded
+}
+
 /// Error returned for a noncanonical SHA-256 digest.
 #[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
 #[error("invalid lowercase SHA-256 digest")]
@@ -75,6 +94,15 @@ mod tests {
             Digest::sha256(b"abc").as_str(),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
+    }
+
+    #[test]
+    fn raw_sha256_digest_matches_the_known_vector() {
+        use sha2::{Digest as _, Sha256};
+
+        let parsed = Digest::from_sha256_digest(Sha256::digest(b"abc")).expect("raw digest");
+        assert_eq!(parsed, Digest::sha256(b"abc"));
+        assert_eq!(Digest::from_sha256_digest([0_u8; 31]), Err(DigestError));
     }
 
     #[test]

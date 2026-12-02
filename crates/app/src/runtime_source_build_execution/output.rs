@@ -456,7 +456,7 @@ fn digest_retained_output_file(
     {
         return Err(RuntimeSourceBuildExecutionError::OutputChanged);
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| RuntimeSourceBuildExecutionError::OutputChanged)
 }
 

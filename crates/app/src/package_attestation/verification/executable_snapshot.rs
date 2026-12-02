@@ -66,7 +66,7 @@ pub(super) fn snapshot(
             .len()
             != byte_size
         || ArtifactId::from_digest(
-            rewrite_types::Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+            rewrite_types::Digest::from_sha256_digest(hasher.finalize())
                 .map_err(|_error| PackageAttestationError::MemberBytesConflict)?,
         )
         .digest()

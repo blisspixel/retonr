@@ -370,7 +370,7 @@ fn copy_exact_member(
             rewrite_ollama_package::ReconstructionError::BlobSizeMismatch,
         ));
     }
-    let observed_digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let observed_digest = Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| OllamaModelImportError::SourceChanged)?;
     if observed_size != expected_size || &observed_digest != expected_digest {
         return Err(OllamaModelImportError::Reconstruction(

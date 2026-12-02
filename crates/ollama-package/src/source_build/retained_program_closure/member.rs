@@ -338,8 +338,9 @@ where
         }
         remaining -= read_u64;
     }
-    let digest = format!("{:x}", hasher.finalize());
-    if remaining != 0 || digest != spec.digest {
+    let digest = Digest::from_sha256_digest(hasher.finalize())
+        .expect("SHA-256 formatting always produces one valid digest");
+    if remaining != 0 || digest.as_str() != spec.digest {
         return Err(RetainedProgramUpstreamClosureError::ComponentMeasurementMismatch);
     }
     Ok(retained)
@@ -364,6 +365,6 @@ pub(super) fn closure_id(domain: &[u8], specs: &[MemberSpec]) -> Digest {
             hasher.update([*role as u8]);
         }
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize())
         .expect("SHA-256 formatting always produces one valid digest")
 }

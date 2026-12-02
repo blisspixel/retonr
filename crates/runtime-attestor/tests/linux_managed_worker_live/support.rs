@@ -119,12 +119,10 @@ impl Drop for ModelTargetGuard {
 }
 
 pub(super) fn copy_distinct_worker(worker_path: &Path) {
-    let fixture = std::env::current_exe()
-        .expect("resolve live test executable")
-        .parent()
-        .and_then(Path::parent)
-        .expect("live test target directory")
-        .join("rewrite-runtime-attestor-worker-fixture");
+    // Cargo's build directory is not a stable place to find this binary.
+    let fixture = PathBuf::from(env!(
+        "CARGO_BIN_EXE_rewrite-runtime-attestor-worker-fixture"
+    ));
     fs::copy(fixture, worker_path).expect("copy worker fixture");
     OpenOptions::new()
         .append(true)

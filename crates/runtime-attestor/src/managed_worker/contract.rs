@@ -424,7 +424,7 @@ fn positioned_artifact_id(
     {
         return Err(ManagedGenerationWorkerError::InvalidRequest);
     }
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_error| ManagedGenerationWorkerError::InvalidRequest)?;
     Ok(ArtifactId::from_digest(digest))
 }

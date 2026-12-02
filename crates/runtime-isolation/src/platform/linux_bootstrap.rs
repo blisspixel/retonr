@@ -159,7 +159,7 @@ fn verify_one(
             )
             .ok_or(IsolationError::BootstrapRootVerification)?;
     }
-    let observed = DomainDigest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let observed = DomainDigest::from_sha256_digest(hasher.finalize())
         .map_err(|_| IsolationError::BootstrapRootVerification)?;
     if &observed == expected_digest {
         Ok(())

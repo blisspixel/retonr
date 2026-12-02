@@ -447,8 +447,7 @@ fn copy_and_hash<W: io::Write, F: FnMut(u64)>(
     if observed_size != expected_size {
         return Err(ArtifactImportError::SizeMismatch);
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
-        .map_err(|_| ArtifactImportError::DigestMismatch)
+    Digest::from_sha256_digest(hasher.finalize()).map_err(|_| ArtifactImportError::DigestMismatch)
 }
 
 fn verify_source_after_read(source: &File, expected_size: u64) -> Result<(), ArtifactImportError> {

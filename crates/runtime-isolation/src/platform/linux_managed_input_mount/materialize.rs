@@ -69,7 +69,7 @@ pub(super) fn member(
     }
     require_exact_source_end(input, &mut buffer)?;
     drop(destination);
-    let copied_digest = rewrite_types::Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let copied_digest = rewrite_types::Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| HelperFailure::RuntimeInputObjectMismatch)?;
     if copied_digest != input.declaration.expected_digest {
         return Err(HelperFailure::RuntimeInputObjectMismatch);

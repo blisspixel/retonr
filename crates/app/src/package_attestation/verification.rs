@@ -513,7 +513,7 @@ fn hash_exact_with(
     if read_next(&mut trailing, observed).map_err(PackageAttestationError::MemberIo)? != 0 {
         return Err(PackageAttestationError::MemberBytesConflict);
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| PackageAttestationError::MemberBytesConflict)
 }
 

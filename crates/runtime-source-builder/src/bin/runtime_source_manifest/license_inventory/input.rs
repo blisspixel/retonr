@@ -53,7 +53,7 @@ pub(super) fn measure_relative(
     if total != stamp.length {
         return Err(());
     }
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize())).map_err(|_| ())?;
+    let digest = Digest::from_sha256_digest(hasher.finalize()).map_err(|_| ())?;
     Ok(Measurement {
         byte_size: total,
         digest,

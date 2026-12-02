@@ -366,7 +366,7 @@ fn copy_file(
     {
         return Err(HelperFailure::ControlledBuildObjectMismatch);
     }
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| HelperFailure::ControlledBuildObjectMismatch)?;
     if &digest != expected_digest {
         return Err(HelperFailure::ControlledBuildObjectMismatch);
@@ -403,7 +403,7 @@ fn digest_file(file: &mut File, byte_size: u64) -> Result<Digest, HelperFailure>
     {
         return Err(HelperFailure::ControlledBuildObjectMismatch);
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| HelperFailure::ControlledBuildObjectMismatch)
 }
 

@@ -327,7 +327,7 @@ where
     *total_evidence_bytes = total_evidence_bytes
         .checked_add(byte_size)
         .ok_or(RuntimeSourceBuildReportError::LimitExceeded)?;
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| RuntimeSourceBuildReportError::EvidenceRead)?;
     Ok(MeasuredEvidence {
         byte_size,

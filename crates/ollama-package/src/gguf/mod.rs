@@ -403,8 +403,7 @@ fn valid_architecture(value: &str) -> bool {
 }
 
 pub(super) fn digest_from_hasher(hasher: Sha256) -> ReconstructionResult<Digest> {
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
-        .map_err(|_| ReconstructionError::InvalidGguf)
+    Digest::from_sha256_digest(hasher.finalize()).map_err(|_| ReconstructionError::InvalidGguf)
 }
 
 fn valid_metadata_key(value: &str) -> bool {

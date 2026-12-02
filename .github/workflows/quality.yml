@@ -40,7 +40,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
-          node-version: 24
+          node-version: 26.14.0
           cache: npm
 
       - name: Install documentation tools
@@ -89,7 +89,7 @@ jobs:
         if: steps.rust_workspace.outputs.exists == 'true'
         uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
           components: clippy,rustfmt,rust-docs
 
       - name: Install nextest
@@ -158,19 +158,38 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
 
       - name: Compile Ollama adapter tests
         shell: bash
         run: |
-          cargo test --locked -p rewrite-ollama --all-features --no-run
-          find "$PWD/target/debug/deps" \
-            -maxdepth 1 \
-            -type f \
-            -executable \
-            \( -name 'rewrite_ollama-*' -o -name 'concurrency-*' -o -name 'proxy_environment-*' \) \
-            -print > "$RUNNER_TEMP/retonr-ollama-test-binaries"
-          test "$(wc -l < "$RUNNER_TEMP/retonr-ollama-test-binaries")" -eq 3
+          set -euo pipefail
+          mapfile -t ollama_tests < <(
+            cargo test --locked -p rewrite-ollama --all-features \
+              --no-run --message-format=json |
+              jq -r '
+                select(
+                  .reason == "compiler-artifact"
+                  and .executable != null
+                  and (
+                    (
+                      .target.name == "rewrite_ollama"
+                      and (.target.kind | index("lib"))
+                      and .profile.test
+                    )
+                    or (
+                      (.target.name == "concurrency" or .target.name == "proxy_environment")
+                      and (.target.kind | index("test"))
+                    )
+                  )
+                ) | .executable
+              '
+          )
+          test "${#ollama_tests[@]}" -eq 3
+          for ollama_test in "${ollama_tests[@]}"; do
+            test -x "$ollama_test"
+          done
+          printf '%s\n' "${ollama_tests[@]}" > "$RUNNER_TEMP/retonr-ollama-test-binaries"
 
       - name: Run tests with loopback as the only network interface
         shell: bash
@@ -197,7 +216,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
           targets: x86_64-unknown-linux-musl
 
       - name: Install static Linux build tooling
@@ -298,10 +317,23 @@ jobs:
           test "${#attestor_tests[@]}" -eq 1
           test -x "${attestor_tests[0]}"
           printf '%s\n' "${attestor_tests[0]}" > "$RUNNER_TEMP/retonr-attestor-test-binary"
-          cargo build --locked -p rewrite-runtime-attestor \
-            --bin rewrite-runtime-attestor-worker-fixture \
-            --features worker-live-fixture \
-            --target x86_64-unknown-linux-musl
+          mapfile -t worker_fixtures < <(
+            cargo build --locked -p rewrite-runtime-attestor \
+              --bin rewrite-runtime-attestor-worker-fixture \
+              --features worker-live-fixture \
+              --target x86_64-unknown-linux-musl \
+              --message-format=json |
+              jq -r '
+                select(
+                  .reason == "compiler-artifact"
+                  and .target.name == "rewrite-runtime-attestor-worker-fixture"
+                  and (.target.kind | index("bin"))
+                  and .executable != null
+                ) | .executable
+              '
+          )
+          test "${#worker_fixtures[@]}" -eq 1
+          test -x "${worker_fixtures[0]}"
           mapfile -t worker_live_tests < <(
             cargo test --locked -p rewrite-runtime-attestor \
               --features worker-live-fixture \
@@ -319,7 +351,7 @@ jobs:
           )
           test "${#worker_live_tests[@]}" -eq 1
           test -x "${worker_live_tests[0]}"
-          worker_fixture="$(dirname "$(dirname "${worker_live_tests[0]}")")/rewrite-runtime-attestor-worker-fixture"
+          worker_fixture="${worker_fixtures[0]}"
           test -x "$worker_fixture"
           printf '%s\n' "${worker_live_tests[0]}" > "$RUNNER_TEMP/retonr-worker-live-test-binary"
 
@@ -480,7 +512,7 @@ jobs:
         if: steps.rust_workspace.outputs.exists == 'true'
         uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
           components: llvm-tools-preview
           targets: x86_64-unknown-linux-musl
 
@@ -607,10 +639,23 @@ jobs:
           )
           test "${#attestor_tests[@]}" -eq 1
           test -x "${attestor_tests[0]}"
-          cargo build --locked -p rewrite-runtime-attestor \
-            --bin rewrite-runtime-attestor-worker-fixture \
-            --features worker-live-fixture \
-            --target x86_64-unknown-linux-musl
+          mapfile -t worker_fixtures < <(
+            cargo build --locked -p rewrite-runtime-attestor \
+              --bin rewrite-runtime-attestor-worker-fixture \
+              --features worker-live-fixture \
+              --target x86_64-unknown-linux-musl \
+              --message-format=json |
+              jq -r '
+                select(
+                  .reason == "compiler-artifact"
+                  and .target.name == "rewrite-runtime-attestor-worker-fixture"
+                  and (.target.kind | index("bin"))
+                  and .executable != null
+                ) | .executable
+              '
+          )
+          test "${#worker_fixtures[@]}" -eq 1
+          test -x "${worker_fixtures[0]}"
           mapfile -t worker_live_tests < <(
             cargo test --locked -p rewrite-runtime-attestor \
               --features worker-live-fixture \
@@ -628,7 +673,7 @@ jobs:
           )
           test "${#worker_live_tests[@]}" -eq 1
           test -x "${worker_live_tests[0]}"
-          worker_fixture="$(dirname "$(dirname "${worker_live_tests[0]}")")/rewrite-runtime-attestor-worker-fixture"
+          worker_fixture="${worker_fixtures[0]}"
           test -x "$worker_fixture"
           mapfile -t source_build_tests < <(
             cargo test --locked -p rewrite-app --lib --no-run --message-format=json |
@@ -853,7 +898,7 @@ jobs:
         if: steps.rust_policy.outputs.exists == 'true'
         uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
 
       - name: Install dependency policy tool
         if: steps.rust_policy.outputs.exists == 'true'

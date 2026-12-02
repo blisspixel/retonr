@@ -59,7 +59,7 @@ mod tests {
         let identity = ProductIdentity::current();
         assert_eq!(identity.product, "retonr");
         assert_eq!(identity.product_version, "0.1.0");
-        assert_eq!(identity.rust_version, "1.99.1");
+        assert_eq!(identity.rust_version, "1.100.1");
         assert_eq!(identity.cli_schema_version, 1);
         assert_eq!(
             identity.store_schema_version,

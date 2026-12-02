@@ -94,8 +94,8 @@ pub(super) fn digest_file(path: &Path) -> Result<(u64, Digest), BuildError> {
             .ok_or(BuildError::OutputInvalid)?;
         hasher.update(&buffer[..read]);
     }
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
-        .map_err(|_| BuildError::OutputInvalid)?;
+    let digest =
+        Digest::from_sha256_digest(hasher.finalize()).map_err(|_| BuildError::OutputInvalid)?;
     Ok((bytes, digest))
 }
 

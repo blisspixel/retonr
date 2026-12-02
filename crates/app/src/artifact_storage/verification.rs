@@ -268,7 +268,7 @@ fn hash_exact(
     if observed_size != expected_size {
         return Err(ExactArtifactVerificationError::SizeMismatch);
     }
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| ExactArtifactVerificationError::DigestMismatch)
 }
 

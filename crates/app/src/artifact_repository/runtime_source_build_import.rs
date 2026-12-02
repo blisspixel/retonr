@@ -257,7 +257,7 @@ fn copy_exact_member(
     {
         return Err(OllamaRuntimeImportError::SourceChanged);
     }
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| OllamaRuntimeImportError::SourceChanged)?;
     if &digest != expected_digest {
         return Err(OllamaRuntimeImportError::SourceChanged);

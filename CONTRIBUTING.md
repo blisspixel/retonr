@@ -17,8 +17,8 @@ provisional until their roadmap gates pass.
 
 ## Development requirements
 
-- Rust 1.99.1, as pinned in `rust-toolchain.toml`
-- Node.js 24 or later for documentation tooling
+- Rust 1.100.1, as pinned in `rust-toolchain.toml`
+- Node.js 26 or later for documentation tooling
 - Python 3 for legal-notice and native terminal fixtures (`python.exe` on Windows,
   `python3` on macOS and Linux)
 - PowerShell 7, or the in-box Windows PowerShell 5.1, for repository policy checks

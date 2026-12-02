@@ -27,7 +27,7 @@ pub(super) fn hash_file(path: impl AsRef<Path>) -> Result<DomainDigest, HelperFa
         }
         hasher.update(&buffer[..read]);
     }
-    DomainDigest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    DomainDigest::from_sha256_digest(hasher.finalize())
         .map_err(|_| HelperFailure::BootstrapRootVerification)
 }
 
@@ -40,7 +40,7 @@ pub(super) fn hash_tree(root: &Path) -> Result<DomainDigest, HelperFailure> {
         hasher.update(entry);
         hasher.update([0]);
     }
-    DomainDigest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    DomainDigest::from_sha256_digest(hasher.finalize())
         .map_err(|_| HelperFailure::BootstrapRootVerification)
 }
 

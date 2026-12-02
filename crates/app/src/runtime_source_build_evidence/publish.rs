@@ -245,7 +245,7 @@ fn copy_retained(
     {
         return Err(RuntimeSourceBuildEvidenceBundleError::Changed);
     }
-    let digest = Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_| RuntimeSourceBuildEvidenceBundleError::Changed)?;
     if expected_digest.is_some_and(|expected| expected != &digest) {
         Err(RuntimeSourceBuildEvidenceBundleError::Changed)

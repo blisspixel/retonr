@@ -142,7 +142,7 @@ fn policy_digest(
     hasher.update(domain);
     hasher.update(byte_count.to_be_bytes());
     hasher.update(canonical_bytes);
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize())
         .map_err(|_error| GenerationQualificationPhasePolicyError::InvalidEncoding)
 }
 

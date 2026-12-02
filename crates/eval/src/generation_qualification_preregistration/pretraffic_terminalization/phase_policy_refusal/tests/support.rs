@@ -259,7 +259,7 @@ fn phase_policy_digest(domain: &[u8], bytes: &[u8]) -> Digest {
             .to_be_bytes(),
     );
     hasher.update(bytes);
-    digest(&format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize()).expect("raw digest")
 }
 
 trait ReplaceAscii {

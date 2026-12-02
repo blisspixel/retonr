@@ -324,7 +324,7 @@ pub(super) fn verify_program(
         }
         hasher.update(&buffer[..read]);
     }
-    let digest = DomainDigest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    let digest = DomainDigest::from_sha256_digest(hasher.finalize())
         .map_err(|_error| IsolationError::ControlledBuildObjectMismatch)?;
     if observed == specification.program_bytes() && &digest == specification.program_digest() {
         Ok(())

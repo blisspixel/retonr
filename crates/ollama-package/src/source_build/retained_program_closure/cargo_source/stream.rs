@@ -23,7 +23,7 @@ pub(super) fn append(hasher: &mut Sha256, value: &[u8]) {
 }
 
 pub(super) fn digest(hasher: Sha256) -> Digest {
-    Digest::from_sha256_hex(format!("{:x}", hasher.finalize()))
+    Digest::from_sha256_digest(hasher.finalize())
         .expect("SHA-256 formatting always produces a valid digest")
 }
 
