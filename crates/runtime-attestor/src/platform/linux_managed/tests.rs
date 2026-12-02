@@ -162,10 +162,11 @@ fn visible_holder_must_be_the_exact_expected_outer_pid() {
     if uncontrolled_access_denied(&result) {
         return;
     }
-    assert!(
-        matches!(result, Err(AttachedProcessWitnessError::ListenerRebound)),
-        "listener held by another pid must be ListenerRebound, got {result:?}"
-    );
+    match result {
+        Err(AttachedProcessWitnessError::ListenerRebound) => {}
+        Err(error) => panic!("listener held by another pid must be ListenerRebound, got {error}"),
+        Ok(_lease) => panic!("listener held by another pid must be ListenerRebound, got a lease"),
+    }
 }
 
 #[test]
