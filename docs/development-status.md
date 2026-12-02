@@ -26,10 +26,14 @@ uses no webview or browser frontend. TUI and early desktop-shell work consume th
 same application operations rather than implementing another rewrite engine.
 
 Today the CLI can validate a caller-supplied candidate, run a model-free rewrite
-transaction, inspect a plain-text source, administer exact local artifacts offline, and
-run the checked-in evaluation suites. It does not download, qualify, activate, or start
-a model. Qualified local generation, profiles, Markdown, DOCX, agents, and the desktop
-application are not implemented.
+transaction, inspect a plain-text source, lint a document or a bounded folder,
+compare a document with a candidate, copy a document with tracking parameters
+removed only when asked, write an opt-in local check receipt, administer exact
+local artifacts offline, and run the checked-in evaluation suites. An experimental
+read-only terminal UI brings source inspection, editorial lint, and
+supplied-candidate checking into one view. It does not download, qualify,
+activate, or start a model. Qualified local generation, profiles, Markdown, DOCX,
+agents, and the desktop application are not implemented.
 
 The shared headless document services now serve CLI and terminal review, including
 bounded catalogs, retained intake, metadata decisions, and cancellable asynchronous
