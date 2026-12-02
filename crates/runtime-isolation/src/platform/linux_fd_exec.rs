@@ -3,13 +3,13 @@ use std::{
     ffi::{CString, OsStr, OsString},
     io,
     os::{
-        fd::OwnedFd,
+        fd::{AsRawFd, OwnedFd},
         unix::{ffi::OsStrExt as _, process::CommandExt as _},
     },
     process::Command,
 };
 
-use rustix::{fs::AtFlags, io::fcntl_dupfd_cloexec, runtime::execveat};
+use rustix::io::fcntl_dupfd_cloexec;
 
 use super::{linux_executable::has_elf_magic, linux_helper_setup::HelperFailure};
 
@@ -69,22 +69,22 @@ fn attach_retained_exec(command: &mut Command, program: OwnedFd, invocation: Pre
     // so no integer allocation is reinterpreted as pointer storage and no Rust
     // reference is reconstructed from an address.
     // `program` owns the executable descriptor until execveat. The closure only
-    // invokes execveat and converts its returned errno without allocation or
-    // locking.
+    // invokes execveat and reads errno without allocation or locking. The
+    // pointer cast matches the libc signature and does not write the strings.
     unsafe {
         command.pre_exec(move || {
             let mut arguments = [std::ptr::null(); MAXIMUM_ARGUMENT_POINTERS];
             let mut environment = [std::ptr::null(); MAXIMUM_ENVIRONMENT_POINTERS];
             invocation.arguments.write_pointers(&mut arguments);
             invocation.environment.write_pointers(&mut environment);
-            let error = execveat(
-                &program,
-                c"",
-                arguments.as_ptr(),
-                environment.as_ptr(),
-                AtFlags::EMPTY_PATH,
+            let _status = libc::execveat(
+                program.as_raw_fd(),
+                c"".as_ptr(),
+                arguments.as_ptr().cast(),
+                environment.as_ptr().cast(),
+                libc::AT_EMPTY_PATH,
             );
-            Err(io::Error::from_raw_os_error(error.raw_os_error()))
+            Err(io::Error::last_os_error())
         });
     }
 }

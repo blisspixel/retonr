@@ -10,7 +10,9 @@ Milestone 0.2 is still in progress, and no milestone has been released.
 - Bundled SQLite moves to the rusqlite 0.43.0 release, which includes the
   libsqlite3-sys fix for RUSTSEC-2026-0459. cap-primitives 4.0.3 clears
   RUSTSEC-2026-0482, rustix 1.1.6 clears RUSTSEC-2026-0486, and url 2.5.9 clears
-  RUSTSEC-2026-0592. The Rust toolchain pin stays 1.99.1.
+  RUSTSEC-2026-0592. The Rust toolchain pin stays 1.99.1. Retained Linux
+  execution calls `libc::execveat` because rustix 1.1.6 no longer exposes
+  `runtime::execveat` as a stable module.
 - `retonr lint` matches the collocation `delves into` and a sentence-final
   `Let's dive in` or `lets dive in`. Past-tense `delved into`, a bare `dive into`,
   and `dive in` followed by another word stay unmatched. A quoted phrase stays
