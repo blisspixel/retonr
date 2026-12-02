@@ -11,7 +11,9 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   libsqlite3-sys fix for RUSTSEC-2026-0459. cap-primitives 4.0.3 clears
   RUSTSEC-2026-0482, rustix 1.1.6 clears RUSTSEC-2026-0486, and url 2.5.9 clears
   RUSTSEC-2026-0592. The Rust toolchain pin is 1.100.1. sha2 is 0.11.3 and
-  clap_mangen is 0.3.4. Documentation checks install Node.js 26.14.0. Retained Linux
+  clap_mangen is 0.3.4. pin-project-lite is 0.2.19; 0.2.17 was yanked
+  because it could accept syntax that bypasses the pin drop guarantee.
+  Documentation checks install Node.js 26.14.0. Retained Linux
   execution calls `syscall(SYS_execveat)` because rustix 1.1.6 no longer
   exposes `runtime::execveat`, and musl has no `libc::execveat` wrapper.
 - `retonr lint` matches the collocation `delves into` and a sentence-final
