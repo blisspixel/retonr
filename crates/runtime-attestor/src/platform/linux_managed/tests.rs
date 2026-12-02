@@ -7,7 +7,7 @@ use std::{
         fd::{AsRawFd, FromRawFd, OwnedFd},
         unix::fs::MetadataExt,
     },
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
     thread,
     time::{Duration, Instant},
 };
@@ -143,13 +143,12 @@ fn visible_holder_must_be_the_exact_expected_outer_pid() {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("bind listener");
     let endpoint = ListenerEndpoint::new(listener.local_addr().expect("listener address"))
         .expect("valid endpoint");
-    let mut child = Command::new("/bin/sleep")
-        .arg("30")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("spawn target-shaped child");
+    // `/bin/sleep` on Ubuntu 26.04 is a hard link to the uutils multicall binary.
+    // The attestor rejects that alias before it compares the listener owner, so
+    // the fixture uses one unaliased shell image and waits until that image is live.
+    let program = IdleProgram::unaliased_shell();
+    let mut child = program.spawn_blocked();
+    program.wait_until_live(&mut child);
     let expected = expectation_for(child.id(), 0, 0, 0, 0);
     let result = NativeManagedLinuxProcessObserver.attach(
         endpoint,
@@ -163,10 +162,10 @@ fn visible_holder_must_be_the_exact_expected_outer_pid() {
     if uncontrolled_access_denied(&result) {
         return;
     }
-    assert!(matches!(
-        result,
-        Err(AttachedProcessWitnessError::ListenerRebound)
-    ));
+    assert!(
+        matches!(result, Err(AttachedProcessWitnessError::ListenerRebound)),
+        "listener held by another pid must be ListenerRebound, got {result:?}"
+    );
 }
 
 #[test]
@@ -428,6 +427,70 @@ fn closed_diagnostics_number_cannot_authorize_a_reused_file() {
         unsafe { File::from_raw_fd(diagnostics_number) }
     };
     assert!(super::SockDiagSession::from_file(candidate).is_err());
+}
+
+/// Shell image with one hard link. The copy stays mapped until this value drops.
+struct IdleProgram {
+    path: std::path::PathBuf,
+    inode: u64,
+    _directory: Option<tempfile::TempDir>,
+}
+
+impl IdleProgram {
+    fn unaliased_shell() -> Self {
+        let shell = std::fs::canonicalize("/bin/sh").expect("resolve shell");
+        let metadata = std::fs::metadata(&shell).expect("shell metadata");
+        if metadata.is_file() && metadata.nlink() == 1 {
+            return Self {
+                path: shell,
+                inode: metadata.ino(),
+                _directory: None,
+            };
+        }
+        let directory = tempfile::tempdir().expect("idle program directory");
+        let path = directory.path().join("idle-shell");
+        std::fs::copy(&shell, &path).expect("copy unaliased shell");
+        let metadata = std::fs::metadata(&path).expect("copied shell metadata");
+        assert_eq!(metadata.nlink(), 1, "copied shell must have one hard link");
+        Self {
+            path,
+            inode: metadata.ino(),
+            _directory: Some(directory),
+        }
+    }
+
+    fn spawn_blocked(&self) -> Child {
+        Command::new(&self.path)
+            .arg("-c")
+            .arg("read _")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn idle process")
+    }
+
+    fn wait_until_live(&self, child: &mut Child) {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            if child
+                .try_wait()
+                .expect("read idle process status")
+                .is_some()
+            {
+                panic!("idle process exited before its executable was live");
+            }
+            if std::fs::metadata(format!("/proc/{}/exe", child.id()))
+                .is_ok_and(|metadata| metadata.ino() == self.inode)
+            {
+                return;
+            }
+            if Instant::now() >= deadline {
+                panic!("idle process did not present the unaliased shell");
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
 }
 
 fn current_expectation(

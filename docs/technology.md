@@ -28,7 +28,7 @@ path. A popular package or compatible API shape is not enough.
 | CLI | clap 4.6.x | Chosen |
 | HTTP client | reqwest 0.13.x | Chosen for bounded loopback adapters |
 | Logging | tracing and tracing-subscriber | Chosen with content redaction |
-| Persistence | rusqlite 0.40.2 with bundled SQLite | Artifact state implemented; profiles planned |
+| Persistence | rusqlite 0.43.0 with bundled SQLite | Artifact state implemented; profiles planned |
 | Markdown | pulldown-cmark 0.13.x with source offsets | Planned bounded adapter |
 | DOCX | zip 8.x plus quick-xml 0.41.x | Planned bounded adapter |
 | First attached runtime | Ollama native API | Implemented observation-only candidate |
