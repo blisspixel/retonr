@@ -2,7 +2,7 @@
 
 ## Authorship and style
 
-- Do not add generated-by, co-authored-by, or similar attribution to commits, files, documentation, comments, or release notes.
+- Do not add generated-by, co-authored-by, or similar attribution to commits, files, documentation, comments, or release notes. The ban covers every model and coding tool, including Claude, Codex, Grok, Copilot, and Cursor.
 - Do not use emojis in tracked repository content.
 - Do not use en dash or em dash characters. Use a hyphen, colon, semicolon, or parentheses instead.
 - Keep user-facing language direct, precise, and professional.
