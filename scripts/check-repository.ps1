@@ -86,10 +86,11 @@ foreach ($file in $files) {
         $failures.Add("$relativePath contains a prohibited emoji code point.")
     }
 
+    $toolAttribution = 'codex|claude|chatgpt|copilot|grok|cursor'
     $attributionPatterns = @(
-        ('(?i)(generated|written|created|authored|implemented)\s+by\s+' +
-            '(codex|claude|chatgpt|copilot)'),
-        '(?i)co-authored-by\s*:.*(codex|claude|chatgpt|copilot)'
+        ('(?i)(generated|written|created|authored|implemented)\s+(by|with)\s+\[?' +
+            "($toolAttribution)\b"),
+        '(?i)co-authored-by\s*:'
     )
 
     foreach ($pattern in $attributionPatterns) {
