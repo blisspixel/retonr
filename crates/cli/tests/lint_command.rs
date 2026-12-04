@@ -462,6 +462,42 @@ fn comparative_lint_counts_removed_and_introduced_repeated_findings() {
 }
 
 #[test]
+fn invalid_utf8_lint_names_the_path_and_role() {
+    let directory = tempdir().expect("temporary directory");
+    let source = directory.path().join("latin1.txt");
+    let candidate = directory.path().join("candidate.txt");
+    let valid = directory.path().join("valid.txt");
+    fs::write(&source, b"caf\xE9 au lait\n").expect("write latin1");
+    fs::write(&candidate, b"a\xFF").expect("write invalid candidate");
+    fs::write(&valid, "A clear sentence.\n").expect("write valid");
+
+    Command::cargo_bin("retonr")
+        .expect("binary")
+        .args(["--format", "json", "lint"])
+        .arg(&source)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("\"category\": \"operational\""))
+        .stderr(predicate::str::contains("\"code\": \"input_unreadable\""))
+        .stderr(predicate::str::contains("\"input_role\": \"source\""))
+        .stderr(predicate::str::contains("latin1.txt"));
+
+    Command::cargo_bin("retonr")
+        .expect("binary")
+        .args(["--format", "text", "lint"])
+        .arg(&valid)
+        .arg("--candidate")
+        .arg(&candidate)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains(
+            "candidate text is not a supported UTF-8 document",
+        ))
+        .stderr(predicate::str::contains("retonr inspect"))
+        .stderr(predicate::str::contains("candidate.txt"));
+}
+
+#[test]
 fn missing_lint_inputs_name_the_unreadable_side_and_path() {
     let directory = tempdir().expect("temporary directory");
     let missing_source = directory.path().join("missing_source.txt");

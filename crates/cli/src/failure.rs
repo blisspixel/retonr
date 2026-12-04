@@ -202,23 +202,33 @@ impl RunFailure {
         }
     }
 
-    /// A candidate that is not valid UTF-8 is the same defect class as a source.
-    pub fn check_invalid_utf8() -> Self {
-        Self {
-            command: CommandName::Check,
-            body: ErrorBody::new(ErrorCategory::Usage, ErrorCode::InputUnreadable, false),
-            exit_code: ExitCode::from(EXIT_USAGE),
-            message: "candidate text is not a supported UTF-8 document",
+    /// A document that is not UTF-8 is an input failure, with the path and role.
+    pub fn invalid_utf8(command: CommandName, role: InputRole, path: &Path) -> Self {
+        let message = match role {
+            InputRole::Source => {
+                "source text is not a supported UTF-8 document; save the file as UTF-8 or run retonr inspect"
+            }
+            InputRole::Candidate => {
+                "candidate text is not a supported UTF-8 document; save the file as UTF-8 or run retonr inspect"
+            }
+            InputRole::StyleSample => {
+                "writing sample is not a supported UTF-8 document; save the file as UTF-8 or run retonr inspect"
+            }
+        };
+        let mut body = ErrorBody::new(
+            ErrorCategory::Operational,
+            ErrorCode::InputUnreadable,
+            false,
+        )
+        .with_input_role(role_name(role));
+        if let Some(diagnostic) = path_diagnostic(path) {
+            body = body.with_diagnostic(&diagnostic);
         }
-    }
-
-    /// A writing sample that is not valid UTF-8 cannot be measured.
-    pub fn check_invalid_style_sample() -> Self {
         Self {
-            command: CommandName::Check,
-            body: ErrorBody::new(ErrorCategory::Usage, ErrorCode::InputUnreadable, false),
-            exit_code: ExitCode::from(EXIT_USAGE),
-            message: "writing sample is not a supported UTF-8 document",
+            command,
+            body,
+            exit_code: ExitCode::from(EXIT_OPERATIONAL),
+            message,
         }
     }
 
@@ -229,14 +239,6 @@ impl RunFailure {
         failure
     }
 
-    pub fn lint_invalid_utf8() -> Self {
-        Self {
-            command: CommandName::Lint,
-            body: ErrorBody::new(ErrorCategory::Usage, ErrorCode::InputUnreadable, false),
-            exit_code: ExitCode::from(EXIT_USAGE),
-            message: "input text is not a supported UTF-8 document",
-        }
-    }
     /// Refuses to replace an existing destination file.
     pub fn output_exists_for(command: CommandName) -> Self {
         Self {
@@ -403,6 +405,32 @@ mod tests {
             unavailable.body,
             ErrorBody::new(ErrorCategory::Compatibility, ErrorCode::Unsupported, false)
         );
+    }
+
+    #[test]
+    fn invalid_utf8_is_operational_and_names_the_path_and_role() {
+        let failure = RunFailure::invalid_utf8(
+            CommandName::Lint,
+            InputRole::Source,
+            std::path::Path::new("latin1.txt"),
+        );
+        assert_eq!(failure.exit_code, ExitCode::from(EXIT_OPERATIONAL));
+        assert_eq!(
+            failure.body,
+            ErrorBody::new(
+                ErrorCategory::Operational,
+                ErrorCode::InputUnreadable,
+                false
+            )
+            .with_input_role("source")
+            .with_diagnostic("latin1.txt")
+        );
+        assert!(
+            failure
+                .message
+                .contains("source text is not a supported UTF-8 document")
+        );
+        assert!(failure.message.contains("retonr inspect"));
     }
 
     #[test]

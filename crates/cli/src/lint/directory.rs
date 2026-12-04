@@ -98,7 +98,8 @@ fn build_report(
         if Digest::sha256(&bytes).as_str() != document.digest {
             return Err(RunFailure::concurrent_modification(CommandName::Lint));
         }
-        let text = String::from_utf8(bytes).map_err(|_| RunFailure::lint_invalid_utf8())?;
+        let text = String::from_utf8(bytes)
+            .map_err(|_| RunFailure::invalid_utf8(CommandName::Lint, InputRole::Source, &path))?;
         let findings = lint_document(
             &text,
             MAXIMUM_FINDINGS.saturating_sub(findings_count),

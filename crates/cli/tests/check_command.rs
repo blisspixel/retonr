@@ -191,22 +191,39 @@ fn oversized_candidate_is_a_resource_limit() {
 }
 
 #[test]
-fn invalid_utf8_source_is_usage() {
+fn invalid_utf8_names_the_path_and_role() {
     let directory = tempdir().expect("temporary directory");
     let source = directory.path().join("source.txt");
     let candidate = directory.path().join("candidate.txt");
-    fs::write(&source, b"a\xFF").expect("write invalid source");
-    fs::write(&candidate, "a\n").expect("write candidate fixture");
+    let valid = directory.path().join("valid.txt");
+    fs::write(&source, b"caf\xE9 au lait\n").expect("write invalid source");
+    fs::write(&candidate, b"a\xFF").expect("write invalid candidate");
+    fs::write(&valid, "a\n").expect("write valid fixture");
 
     Command::cargo_bin("retonr")
         .expect("compiled CLI")
         .args(["--format", "json", "check"])
-        .arg(source)
-        .arg(candidate)
+        .arg(&source)
+        .arg(&valid)
         .assert()
-        .code(2)
-        .stderr(predicate::str::contains("\"category\": \"usage\""))
-        .stderr(predicate::str::contains("\"code\": \"input_unreadable\""));
+        .code(1)
+        .stderr(predicate::str::contains("\"category\": \"operational\""))
+        .stderr(predicate::str::contains("\"code\": \"input_unreadable\""))
+        .stderr(predicate::str::contains("\"input_role\": \"source\""))
+        .stderr(predicate::str::contains("source.txt"));
+
+    Command::cargo_bin("retonr")
+        .expect("compiled CLI")
+        .args(["--format", "text", "check"])
+        .arg(&valid)
+        .arg(&candidate)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains(
+            "candidate text is not a supported UTF-8 document",
+        ))
+        .stderr(predicate::str::contains("retonr inspect"))
+        .stderr(predicate::str::contains("candidate.txt"));
 }
 /// The checked-in fixtures back the documented reproduction and the retained
 /// screenshots, so their bytes are a contract. Line-ending normalization on

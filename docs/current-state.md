@@ -1045,6 +1045,8 @@ semantics, nor qualification.
   human excerpts and synthetic model-style impressions. A research-only watermark file
   refuses style-as-mark folklore and does not contain generated marks.
 - `check` and `rewrite` accept only UTF-8 plain-text documents up to 16 MiB.
+  A non-UTF-8 `lint` or `check` input exits 1, names the path and input role,
+  and says to save the file as UTF-8 or run `retonr inspect`.
 - Durable artifact lifecycle state, bounded single-file staging recovery, pinned single-file
   offline import, read-only managed-byte inventory, selected single-artifact orphan
   reconciliation, crash-recoverable inactive removal, and runtime artifact leases
