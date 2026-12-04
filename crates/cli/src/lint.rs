@@ -100,8 +100,8 @@ fn run_single(
 ) -> Result<ExitCode, RunFailure> {
     let source_bytes = read_input_bounded(source_path, MAX_CANDIDATE_CHECK_BYTES)
         .map_err(|error| RunFailure::lint_read_at(InputRole::Source, source_path, &error))?;
-    let source_text =
-        String::from_utf8(source_bytes).map_err(|_| RunFailure::lint_invalid_utf8())?;
+    let source_text = String::from_utf8(source_bytes)
+        .map_err(|_| RunFailure::invalid_utf8(CommandName::Lint, InputRole::Source, source_path))?;
 
     let findings = EditorialLintService::lint(&source_text);
     let findings_count = findings.len();
@@ -140,13 +140,14 @@ fn run_comparative(
 
     let source_bytes = read_input_bounded(source_path, MAX_CANDIDATE_CHECK_BYTES)
         .map_err(|error| RunFailure::lint_read_at(InputRole::Source, source_path, &error))?;
-    let source_text =
-        String::from_utf8(source_bytes).map_err(|_| RunFailure::lint_invalid_utf8())?;
+    let source_text = String::from_utf8(source_bytes)
+        .map_err(|_| RunFailure::invalid_utf8(CommandName::Lint, InputRole::Source, source_path))?;
 
     let candidate_bytes = read_input_bounded(candidate_path, MAX_CANDIDATE_CHECK_BYTES)
         .map_err(|error| RunFailure::lint_read_at(InputRole::Candidate, candidate_path, &error))?;
-    let candidate_text =
-        String::from_utf8(candidate_bytes).map_err(|_| RunFailure::lint_invalid_utf8())?;
+    let candidate_text = String::from_utf8(candidate_bytes).map_err(|_| {
+        RunFailure::invalid_utf8(CommandName::Lint, InputRole::Candidate, candidate_path)
+    })?;
 
     let comparison = EditorialLintService::compare(&source_text, &candidate_text);
     let is_strict_improvement = comparison.is_strict_improvement();

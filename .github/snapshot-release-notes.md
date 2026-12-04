@@ -49,6 +49,10 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   sentence-start `On the one hand` matches with `On one hand`. `You are right
   that`, `I can also attach`, and a quoted phrase stay unmatched. Lint still
   makes no authorship or detector claim.
+- A non-UTF-8 `lint` or `check` input exits 1 as an operational
+  `input_unreadable` error. The text names the path and whether it was the
+  source, candidate, or writing sample, and says to save the file as UTF-8 or
+  run `retonr inspect`. JSON includes `input_role` and `diagnostic`.
 - A `semantic_uncertain` abstention includes `semantic_note`. Touch-up accepts
   punctuation and capitalization only. Removing or replacing a word, including a
   lint-flagged residue span, stays an abstention until a wider edit level is

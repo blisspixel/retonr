@@ -141,12 +141,20 @@ pub(crate) fn run(request: &CheckRequest, format: ReportFormat) -> Result<ExitCo
 
     let source_bytes = read_input_bounded(&request.source, MAX_CANDIDATE_CHECK_BYTES)
         .map_err(|error| RunFailure::check_read_at(InputRole::Source, &request.source, &error))?;
+    if std::str::from_utf8(&source_bytes).is_err() {
+        return Err(RunFailure::invalid_utf8(
+            CommandName::Check,
+            InputRole::Source,
+            &request.source,
+        ));
+    }
     let candidate_bytes = read_input_bounded(&request.candidate, MAX_CANDIDATE_CHECK_BYTES)
         .map_err(|error| {
             RunFailure::check_read_at(InputRole::Candidate, &request.candidate, &error)
         })?;
-    let candidate =
-        String::from_utf8(candidate_bytes).map_err(|_| RunFailure::check_invalid_utf8())?;
+    let candidate = String::from_utf8(candidate_bytes).map_err(|_| {
+        RunFailure::invalid_utf8(CommandName::Check, InputRole::Candidate, &request.candidate)
+    })?;
     let source_for_diff = request.inspection.diff.then(|| source_bytes.clone());
 
     let result = CandidateCheckService::check_with_cancellation(
@@ -272,8 +280,9 @@ fn load_style_samples(paths: &[PathBuf]) -> Result<Option<StyleSampleProfile>, R
         let bytes = read_input_bounded(path, remaining)
             .map_err(|error| RunFailure::check_read_at(InputRole::StyleSample, path, &error))?;
         remaining = remaining.saturating_sub(bytes.len());
-        let text =
-            String::from_utf8(bytes).map_err(|_| RunFailure::check_invalid_style_sample())?;
+        let text = String::from_utf8(bytes).map_err(|_| {
+            RunFailure::invalid_utf8(CommandName::Check, InputRole::StyleSample, path)
+        })?;
         texts.push(text);
     }
     Ok(Some(StyleSampleProfile::from_samples(

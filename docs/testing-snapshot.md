@@ -125,9 +125,10 @@ span from the same list. JSON keeps the versioned record. `retonr --version` and
 the build is an exact tag, the snapshot tag.
 
 An abstention is a success, not an error. The command still exits 0 unless you
-passed `--fail-on-abstain`. Exit 1 means an input could not be read. The message
-names source or candidate and includes the path. JSON errors for that failure
-include `input_role` (`source` or `candidate`) and, when a path is known, `diagnostic`.
+passed `--fail-on-abstain`. Exit 1 means an input could not be read, or the file is not UTF-8. The message
+names source, candidate, or a writing sample and includes the path. A non-UTF-8
+file also says to save it as UTF-8 or run `retonr inspect`. JSON errors for that
+failure include `input_role` and, when a path is known, `diagnostic`.
 Exit 2 means the invocation was wrong. The message names the bad argument, prints
 a usage line, and points at help. Exit 3 means a policy refusal, including
 `--fail-on-abstain`, overlapping directory roots, an output directory that collides
