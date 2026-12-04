@@ -21,6 +21,14 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   `Let's dive in` or `lets dive in`. Past-tense `delved into`, a bare `dive into`,
   and `dive in` followed by another word stay unmatched. A quoted phrase stays
   unmatched. Lint still makes no authorship or detector claim.
+- `retonr lint` scores the eight model-impression families and the ten
+  assistant-residue families that were already annotated. The new families
+  include sycophantic affirmation, a first-person capability disclaimer,
+  packaged takeaways, empty both-sides framing, a knowledge-cutoff disclaimer,
+  leftover `[Company]` and `[value]` placeholders together, and an empty
+  one-size-fits-all close. A quoted phrase stays unmatched. The structural
+  prose families stay annotated and are not catalog rules yet. Lint still
+  makes no authorship or detector claim.
 - A `semantic_uncertain` abstention includes `semantic_note`. Touch-up accepts
   punctuation and capitalization only. Removing or replacing a word, including a
   lint-flagged residue span, stays an abstention until a wider edit level is

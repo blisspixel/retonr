@@ -1014,6 +1014,13 @@ semantics, nor qualification.
   Folded residue also matches `delves into` and a sentence-final `Let's dive in`
   or `lets dive in`. It does not match past-tense `delved into`, a name such as
   `Delves`, a bare `dive into`, or `dive in` followed by another word.
+  The catalog now includes the eight model-impression families and the ten
+  assistant-residue families from the checked-in editorial corpora. Each is a
+  phrase or a small closed shape, with a paired clean control. Quoted phrases
+  stay unmatched. `As an AI language model` is `assistant_role_disclaimer`.
+  The twenty structural families in `editorial_prose_v1.json` stay annotated
+  and are not catalog rules yet. None of these families is an authorship or
+  detector score.
   `crates/eval/fixtures/lint_held_out.json` reports per-family recall and a
   false-positive rate for an independent set. Those rates are not an
   authorship or detector score.

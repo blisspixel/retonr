@@ -105,7 +105,7 @@ impl StyleSampleProfile {
     }
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 struct Counts {
     tokens: u64,
     function_words: u64,
@@ -123,6 +123,29 @@ struct Counts {
     questions: u64,
     contractions: u64,
     lint: [u64; RuleCatalog::ALL.len()],
+}
+
+impl Default for Counts {
+    fn default() -> Self {
+        Self {
+            tokens: 0,
+            function_words: 0,
+            sentences: 0,
+            sentence_tokens: 0,
+            short_sentences: 0,
+            medium_sentences: 0,
+            long_sentences: 0,
+            longer_sentences: 0,
+            commas: 0,
+            periods: 0,
+            semicolons: 0,
+            colons: 0,
+            exclamations: 0,
+            questions: 0,
+            contractions: 0,
+            lint: [0; RuleCatalog::ALL.len()],
+        }
+    }
 }
 
 impl Counts {
@@ -266,6 +289,26 @@ fn lint_feature_name(rule: RuleCatalog) -> &'static str {
         RuleCatalog::ExcessiveExclamation => "lint_excessive_exclamation_per_thousand",
         RuleCatalog::ExcessiveDashDensity => "lint_excessive_dash_density_per_thousand",
         RuleCatalog::ExcessiveEmojiDensity => "lint_excessive_emoji_density_per_thousand",
+        RuleCatalog::SycophanticAffirmation => "lint_sycophantic_affirmation_per_thousand",
+        RuleCatalog::CarefulHedgeOpen => "lint_careful_hedge_open_per_thousand",
+        RuleCatalog::AssistantCapabilityDisclaimer => {
+            "lint_assistant_capability_disclaimer_per_thousand"
+        }
+        RuleCatalog::KeyTakeawayPackaging => "lint_key_takeaway_packaging_per_thousand",
+        RuleCatalog::EmptyBothSides => "lint_empty_both_sides_per_thousand",
+        RuleCatalog::CasualDirectAddress => "lint_casual_direct_address_per_thousand",
+        RuleCatalog::CertaintyTheater => "lint_certainty_theater_per_thousand",
+        RuleCatalog::OfferedFollowups => "lint_offered_followups_per_thousand",
+        RuleCatalog::BreakdownMetaOpener => "lint_breakdown_meta_opener_per_thousand",
+        RuleCatalog::KnowledgeCutoffDisclaimer => "lint_knowledge_cutoff_disclaimer_per_thousand",
+        RuleCatalog::SourceGapSpeculation => "lint_source_gap_speculation_per_thousand",
+        RuleCatalog::CannedNotabilityBlurb => "lint_canned_notability_blurb_per_thousand",
+        RuleCatalog::PlaceholderTemplateResidue => "lint_placeholder_template_residue_per_thousand",
+        RuleCatalog::ScientificRegisterPadding => "lint_scientific_register_padding_per_thousand",
+        RuleCatalog::RoastAsidePadding => "lint_roast_aside_padding_per_thousand",
+        RuleCatalog::InlineBoldHeaderList => "lint_inline_bold_header_list_per_thousand",
+        RuleCatalog::AssistantRoleDisclaimer => "lint_assistant_role_disclaimer_per_thousand",
+        RuleCatalog::EmptyItDepends => "lint_empty_it_depends_per_thousand",
     }
 }
 

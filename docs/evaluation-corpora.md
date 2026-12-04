@@ -31,16 +31,19 @@ repository license:
 - `editorial_slop_v1.json` covers 12 denser current pattern families with one paired
   clean control per rule.
 - `editorial_prose_v1.json` covers 20 structural, rhetorical, and evidential families
-  with one paired clean control per rule, across five channels.
+  with one paired clean control per rule, across five channels. Those families
+  stay annotated ahead of the catalog, except the shipped phrase `Studies show`.
 - `editorial_model_impressions_v1.json` covers 8 assistant-residue families
   (sycophantic affirmation, hedge openings, capability disclaimers, takeaway
   packaging, empty both-sides framing, casual address, certainty theater, and
-  offered follow-ups) with one paired clean control per rule.
+  offered follow-ups) with one paired clean control per rule. The linter scores
+  this corpus.
 - `editorial_assistant_residue_v1.json` covers 10 later assistant-residue families
   (meta breakdown openers, knowledge-cutoff disclaimers, source-gap speculation,
   canned notability blurbs, leftover template placeholders, scientific-register
   padding, roast asides, decorative bold header lists, leftover role disclaimers,
-  and empty it-depends scaffolds) with one paired clean control per rule.
+  and empty it-depends scaffolds) with one paired clean control per rule. The
+  linter scores this corpus.
 - `lint_held_out.json` is the independent lint set. Each shipped catalog family
   has one positive absent from the development fixtures, plus a clean control,
   a quoted control, and a near miss. Its recall and false-positive rate are

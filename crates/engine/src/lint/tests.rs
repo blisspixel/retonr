@@ -275,7 +275,7 @@ fn folded_residue_catches_common_assistant_lines_and_leaves_ordinary_prose() {
         ),
         (
             "As an AI language model, I cannot do that.",
-            "conversational_residue",
+            "assistant_role_disclaimer",
         ),
         (
             "Great question! The answer is yes.",
