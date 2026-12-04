@@ -215,11 +215,11 @@
     {
       "rule_id": "sycophantic_affirmation",
       "positive": {
-        "text": "You are absolutely right that the lease expired.",
-        "evidence": ["You are absolutely right"]
+        "text": "You're absolutely right that the lease expired.",
+        "evidence": ["You're absolutely right"]
       },
       "clean": "The review agrees with the measured timeout of 30 seconds.",
-      "quoted": "The note says \"You are absolutely right\" and cites the log.",
+      "quoted": "The note says \"You're absolutely right\" and cites the log.",
       "near_miss": "You are right that the lease expired."
     },
     {
@@ -255,8 +255,8 @@
     {
       "rule_id": "empty_both_sides",
       "positive": {
-        "text": "On one hand, the lease is short. On the other hand, the hash is exact.",
-        "evidence": ["On one hand", "On the other hand"]
+        "text": "On the one hand, the lease is short. On the other hand, the hash is exact.",
+        "evidence": ["On the one hand", "On the other hand"]
       },
       "clean": "Place the probe on one hand and the clip on the other hand.",
       "quoted": "The draft says \"On one hand\" and later \"On the other hand\" without a claim.",
@@ -285,11 +285,11 @@
     {
       "rule_id": "offered_followups",
       "positive": {
-        "text": "If you would like, I can also attach the checksum.",
-        "evidence": ["If you would like, I can also"]
+        "text": "If you'd like, I can also attach the checksum.",
+        "evidence": ["If you'd like, I can also"]
       },
       "clean": "The follow-up ticket can also include a checksum if operations requests one.",
-      "quoted": "The note says \"If you would like, I can also\" and stops.",
+      "quoted": "The note says \"If you'd like, I can also\" and stops.",
       "near_miss": "I can also attach the checksum when the job finishes."
     },
     {

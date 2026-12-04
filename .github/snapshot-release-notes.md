@@ -44,6 +44,11 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   `it is not 12, it is 14`, `plays a role`, and `last will and testament` stay
   unmatched. A quoted phrase stays unmatched. Lint still makes no authorship
   or detector claim.
+- `retonr lint` matches `You're absolutely right` and `If you'd like, I can also`,
+  including a curly apostrophe, along with the uncontracted phrases. A
+  sentence-start `On the one hand` matches with `On one hand`. `You are right
+  that`, `I can also attach`, and a quoted phrase stay unmatched. Lint still
+  makes no authorship or detector claim.
 - A `semantic_uncertain` abstention includes `semantic_note`. Touch-up accepts
   punctuation and capitalization only. Removing or replacing a word, including a
   lint-flagged residue span, stays an abstention until a wider edit level is

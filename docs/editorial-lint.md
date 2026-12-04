@@ -95,7 +95,11 @@ a meta breakdown opener, a knowledge-cutoff disclaimer, source-gap speculation,
 a canned notability blurb, leftover `[Company]` and `[value]` placeholders
 together, scientific-register padding, a roast aside, a bold header that
 restates its label, an assistant role disclaimer, and an empty one-size-fits-all
-close. A quoted phrase stays unmatched. Eight prose families are catalog
+close. `You're absolutely right` matches with `You are absolutely right`, and
+`If you'd like, I can also` matches with `If you would like, I can also`,
+including a curly apostrophe. A sentence-start `On the one hand` matches
+with `On one hand`. `You are right that` and `I can also attach` stay
+unmatched. A quoted phrase stays unmatched. Eight prose families are catalog
 rules: circumlocution (`due to the fact that`, `at this point in time`),
 the hedge stack `may possibly suggest`, `is a term used to describe`,
 `in this section we will explore`, a label that restates itself,

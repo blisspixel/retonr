@@ -55,6 +55,12 @@ const PHRASES: &[Phrase] = &[
         false,
     ),
     phrase(
+        "you're absolutely right",
+        RuleCatalog::SycophanticAffirmation,
+        "Sycophantic affirmation before the claim",
+        false,
+    ),
+    phrase(
         "i want to be careful here",
         RuleCatalog::CarefulHedgeOpen,
         "Careful-hedge opener before the claim",
@@ -65,6 +71,12 @@ const PHRASES: &[Phrase] = &[
         RuleCatalog::KeyTakeawayPackaging,
         "Packaged key-takeaway opener",
         false,
+    ),
+    phrase(
+        "on the one hand",
+        RuleCatalog::EmptyBothSides,
+        "Empty both-sides frame",
+        true,
     ),
     phrase(
         "on one hand",
@@ -104,6 +116,12 @@ const PHRASES: &[Phrase] = &[
     ),
     phrase(
         "if you would like, i can also",
+        RuleCatalog::OfferedFollowups,
+        "Offered follow-up the reader did not ask for",
+        false,
+    ),
+    phrase(
+        "if you'd like, i can also",
         RuleCatalog::OfferedFollowups,
         "Offered follow-up the reader did not ask for",
         false,

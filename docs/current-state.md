@@ -1022,7 +1022,11 @@ semantics, nor qualification.
   The catalog now includes the eight model-impression families and the ten
   assistant-residue families from the checked-in editorial corpora. Each is a
   phrase or a small closed shape, with a paired clean control. Quoted phrases
-  stay unmatched. `As an AI language model` is `assistant_role_disclaimer`.
+  stay unmatched. Sycophantic affirmation also matches `You're absolutely right`.
+  An unasked follow-up also matches `If you'd like, I can also`. A curly
+  apostrophe matches those phrases. Empty both-sides framing also matches a
+  sentence-start `On the one hand`. `You are right that` stays unmatched.
+  `As an AI language model` is `assistant_role_disclaimer`.
   Eight prose families are catalog rules: `due to the fact that` and
   `at this point in time`, the stack `may possibly suggest`,
   `is a term used to describe`, `in this section we will explore`, a label
