@@ -309,6 +309,14 @@ fn lint_feature_name(rule: RuleCatalog) -> &'static str {
         RuleCatalog::InlineBoldHeaderList => "lint_inline_bold_header_list_per_thousand",
         RuleCatalog::AssistantRoleDisclaimer => "lint_assistant_role_disclaimer_per_thousand",
         RuleCatalog::EmptyItDepends => "lint_empty_it_depends_per_thousand",
+        RuleCatalog::CircumlocutionPadding => "lint_circumlocution_padding_per_thousand",
+        RuleCatalog::HedgeStack => "lint_hedge_stack_per_thousand",
+        RuleCatalog::DisclaimerPileup => "lint_disclaimer_pileup_per_thousand",
+        RuleCatalog::AnaphoricOpenerRepetition => "lint_anaphoric_opener_repetition_per_thousand",
+        RuleCatalog::VacuousDefinitionalOpener => "lint_vacuous_definitional_opener_per_thousand",
+        RuleCatalog::RoadmapMetaSignposting => "lint_roadmap_meta_signposting_per_thousand",
+        RuleCatalog::BulletLabelTautology => "lint_bullet_label_tautology_per_thousand",
+        RuleCatalog::FalseConsensusMarker => "lint_false_consensus_marker_per_thousand",
     }
 }
 

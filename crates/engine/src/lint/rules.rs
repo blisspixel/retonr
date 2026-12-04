@@ -90,6 +90,22 @@ pub enum RuleCatalog {
     AssistantRoleDisclaimer,
     /// An empty it-depends scaffold.
     EmptyItDepends,
+    /// A circumlocution in place of a direct clause.
+    CircumlocutionPadding,
+    /// Stacked hedges on one claim.
+    HedgeStack,
+    /// A pileup of canned disclaimers.
+    DisclaimerPileup,
+    /// Repeated anaphoric sentence openers.
+    AnaphoricOpenerRepetition,
+    /// A vacuous definitional opener.
+    VacuousDefinitionalOpener,
+    /// A roadmap meta-signpost.
+    RoadmapMetaSignposting,
+    /// A label that restates itself.
+    BulletLabelTautology,
+    /// A false consensus marker.
+    FalseConsensusMarker,
 }
 
 impl RuleCatalog {
@@ -136,11 +152,19 @@ impl RuleCatalog {
             Self::InlineBoldHeaderList => "inline_bold_header_list",
             Self::AssistantRoleDisclaimer => "assistant_role_disclaimer",
             Self::EmptyItDepends => "empty_it_depends",
+            Self::CircumlocutionPadding => "circumlocution_padding",
+            Self::HedgeStack => "hedge_stack",
+            Self::DisclaimerPileup => "disclaimer_pileup",
+            Self::AnaphoricOpenerRepetition => "anaphoric_opener_repetition",
+            Self::VacuousDefinitionalOpener => "vacuous_definitional_opener",
+            Self::RoadmapMetaSignposting => "roadmap_meta_signposting",
+            Self::BulletLabelTautology => "bullet_label_tautology",
+            Self::FalseConsensusMarker => "false_consensus_marker",
         }
     }
 
     /// Every catalog family, in matcher order.
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 47] = [
         Self::PrefabricatedSceneSetting,
         Self::ContrastiveReframe,
         Self::StackedTricolon,
@@ -180,6 +204,14 @@ impl RuleCatalog {
         Self::InlineBoldHeaderList,
         Self::AssistantRoleDisclaimer,
         Self::EmptyItDepends,
+        Self::CircumlocutionPadding,
+        Self::HedgeStack,
+        Self::DisclaimerPileup,
+        Self::AnaphoricOpenerRepetition,
+        Self::VacuousDefinitionalOpener,
+        Self::RoadmapMetaSignposting,
+        Self::BulletLabelTautology,
+        Self::FalseConsensusMarker,
     ];
 }
 
@@ -291,6 +323,7 @@ fn collect_style(
         style_rules::check_excessive_emoji_density(text, quotes, findings);
     }
     super::impression::check_impression_rules(text, quotes, findings, excluded);
+    super::prose::check_prose_rules(text, quotes, findings, excluded);
 }
 
 pub(crate) fn quoted_spans(text: &str) -> Vec<Range<usize>> {

@@ -10,6 +10,7 @@ mod held_out;
 mod impression;
 mod ordinal;
 mod patterns;
+mod prose;
 mod residue;
 mod rules;
 mod slop_rules;

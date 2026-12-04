@@ -93,8 +93,17 @@ a meta breakdown opener, a knowledge-cutoff disclaimer, source-gap speculation,
 a canned notability blurb, leftover `[Company]` and `[value]` placeholders
 together, scientific-register padding, a roast aside, a bold header that
 restates its label, an assistant role disclaimer, and an empty one-size-fits-all
-close. A quoted phrase stays unmatched. The structural families in
-`editorial_prose_v1.json` remain annotated and are not catalog rules yet.
+close. A quoted phrase stays unmatched. Eight prose families are catalog
+rules: circumlocution (`due to the fact that`, `at this point in time`),
+the hedge stack `may possibly suggest`, `is a term used to describe`,
+`in this section we will explore`, a label that restates itself,
+`everyone knows that`, a pileup of canned disclaimers, and three anaphoric
+openers such as `This means`. One canned disclaimer stays quiet. Two
+anaphoric openers stay quiet. The other twelve families in
+`editorial_prose_v1.json` stay annotated. They include nominalization, noun
+stacks, expletive openers, participial benefits, cadence, heading inflation,
+unsourced quantities beyond `Studies show`, absolute stacks, bare time words,
+elegant variation, copula substitutes, and keyword echo.
 
 ## Initial rule families
 

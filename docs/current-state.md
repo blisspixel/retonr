@@ -1018,9 +1018,17 @@ semantics, nor qualification.
   assistant-residue families from the checked-in editorial corpora. Each is a
   phrase or a small closed shape, with a paired clean control. Quoted phrases
   stay unmatched. `As an AI language model` is `assistant_role_disclaimer`.
-  The twenty structural families in `editorial_prose_v1.json` stay annotated
-  and are not catalog rules yet. None of these families is an authorship or
-  detector score.
+  Eight prose families are catalog rules: `due to the fact that` and
+  `at this point in time`, the stack `may possibly suggest`,
+  `is a term used to describe`, `in this section we will explore`, a label
+  that restates itself, `everyone knows that`, a pileup of canned disclaimers,
+  and three anaphoric openers such as `This means`. One canned disclaimer
+  stays quiet. Two anaphoric openers stay quiet. The other twelve families in
+  `editorial_prose_v1.json` stay annotated, including nominalization, noun
+  stacks, expletive openers, participial benefits, cadence, heading inflation,
+  unsourced quantities beyond the shipped phrase `Studies show`, absolute
+  stacks, bare time words, elegant variation, copula substitutes, and keyword
+  echo. None of these families is an authorship or detector score.
   `crates/eval/fixtures/lint_held_out.json` reports per-family recall and a
   false-positive rate for an independent set. Those rates are not an
   authorship or detector score.
