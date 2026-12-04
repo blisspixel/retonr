@@ -211,6 +211,186 @@
       "clean": "Status after the run.",
       "quoted": "The log stores \"\uD83D\uDE00 \uD83D\uDCA1 \u2705\" as samples.",
       "near_miss": "Status \uD83D\uDE00 \u2705 after the run."
+    },
+    {
+      "rule_id": "sycophantic_affirmation",
+      "positive": {
+        "text": "You are absolutely right that the lease expired.",
+        "evidence": ["You are absolutely right"]
+      },
+      "clean": "The review agrees with the measured timeout of 30 seconds.",
+      "quoted": "The note says \"You are absolutely right\" and cites the log.",
+      "near_miss": "You are right that the lease expired."
+    },
+    {
+      "rule_id": "careful_hedge_open",
+      "positive": {
+        "text": "I want to be careful here before the lease changes.",
+        "evidence": ["I want to be careful here"]
+      },
+      "clean": "The runbook requires a backup before the exclusive lock is taken.",
+      "quoted": "She wrote \"I want to be careful here\" in the margin.",
+      "near_miss": "The operator was careful with the exclusive lock."
+    },
+    {
+      "rule_id": "assistant_capability_disclaimer",
+      "positive": {
+        "text": "I don't have access to the signing keys, so release waits.",
+        "evidence": ["I don't have access to the signing keys"]
+      },
+      "clean": "The operator account does not have access to the signing keys.",
+      "quoted": "The ticket says \"I don't have access to the signing keys\" and stops.",
+      "near_miss": "The account does not have access to the signing keys."
+    },
+    {
+      "rule_id": "key_takeaway_packaging",
+      "positive": {
+        "text": "Here are the key takeaways: renew the lease, then rehash.",
+        "evidence": ["Here are the key takeaways:"]
+      },
+      "clean": "The takeaways field lists two measured times.",
+      "quoted": "The slide title was \"Here are the key takeaways:\" and stopped.",
+      "near_miss": "The takeaways field in the report schema is a string array."
+    },
+    {
+      "rule_id": "empty_both_sides",
+      "positive": {
+        "text": "On one hand, the lease is short. On the other hand, the hash is exact.",
+        "evidence": ["On one hand", "On the other hand"]
+      },
+      "clean": "Place the probe on one hand and the clip on the other hand.",
+      "quoted": "The draft says \"On one hand\" and later \"On the other hand\" without a claim.",
+      "near_miss": "Place the sensor on one hand and the ground lead on the other hand."
+    },
+    {
+      "rule_id": "casual_direct_address",
+      "positive": {
+        "text": "Look, the lease expired at noon. Honestly, the hash changed.",
+        "evidence": ["Look,", "Honestly,"]
+      },
+      "clean": "The parser uses a one-token look-ahead buffer.",
+      "quoted": "She wrote \"Look,\" and then \"Honestly,\" in the margin.",
+      "near_miss": "Look at the lock table before the restart."
+    },
+    {
+      "rule_id": "certainty_theater",
+      "positive": {
+        "text": "The short answer is to renew the lease. In short, hash after the copy.",
+        "evidence": ["The short answer is", "In short,"]
+      },
+      "clean": "The short answer field is optional in the JSON report.",
+      "quoted": "He wrote \"The short answer is\" and \"In short,\" in the margin.",
+      "near_miss": "In shorthand, the lease field is optional."
+    },
+    {
+      "rule_id": "offered_followups",
+      "positive": {
+        "text": "If you would like, I can also attach the checksum.",
+        "evidence": ["If you would like, I can also"]
+      },
+      "clean": "The follow-up ticket can also include a checksum if operations requests one.",
+      "quoted": "The note says \"If you would like, I can also\" and stops.",
+      "near_miss": "I can also attach the checksum when the job finishes."
+    },
+    {
+      "rule_id": "breakdown_meta_opener",
+      "positive": {
+        "text": "Here is a breakdown of the lease path before the copy.",
+        "evidence": ["Here is a breakdown of"]
+      },
+      "clean": "The cost breakdown field lists labor and storage.",
+      "quoted": "The heading was \"Here is a breakdown of\" and then a table.",
+      "near_miss": "The breakdown field lists labor and storage."
+    },
+    {
+      "rule_id": "knowledge_cutoff_disclaimer",
+      "positive": {
+        "text": "As of my last knowledge update, TLS 1.3 is the client default.",
+        "evidence": ["As of my last knowledge update"]
+      },
+      "clean": "As of 2 March 2026, the client default is TLS 1.3.",
+      "quoted": "The footnote says \"As of my last knowledge update\" and cites a year.",
+      "near_miss": "As of 2 March 2026, 41 of 48 teams used the new client."
+    },
+    {
+      "rule_id": "source_gap_speculation",
+      "positive": {
+        "text": "While specific details are limited in available sources, the filing names no contact.",
+        "evidence": ["While specific details are limited in available sources"]
+      },
+      "clean": "The 2026 filing names no public media contact.",
+      "quoted": "The draft said \"While specific details are limited in available sources\" and stopped.",
+      "near_miss": "The 2026 filing does not list a public media contact."
+    },
+    {
+      "rule_id": "canned_notability_blurb",
+      "positive": {
+        "text": "Independent coverage in trade publications is not a timeline.",
+        "evidence": ["Independent coverage in trade publications"]
+      },
+      "clean": "The 4 March 2026 interview quotes her on the outage timeline.",
+      "quoted": "The caption reads \"Independent coverage in trade publications\" and ends.",
+      "near_miss": "The 3 March 2026 interview quotes her on the outage timeline."
+    },
+    {
+      "rule_id": "placeholder_template_residue",
+      "positive": {
+        "text": "Ship [Company] next to [value] on invoice 14.",
+        "evidence": ["[Company]", "[value]"]
+      },
+      "clean": "The token [Company] stays until fill-in.",
+      "quoted": "The sample reads \"[Company] owes [value]\" in the spec.",
+      "near_miss": "Keep the token [Company] until the operator fills it."
+    },
+    {
+      "rule_id": "scientific_register_padding",
+      "positive": {
+        "text": "The memo calls the delay a causal, empirical correlate of traffic.",
+        "evidence": ["causal, empirical correlate"]
+      },
+      "clean": "The incident report lists a causal chain from the expired certificate.",
+      "quoted": "The abstract says \"causal, empirical correlate\" and then names the trial.",
+      "near_miss": "The incident report lists a causal chain: expired certificate, then retry storm."
+    },
+    {
+      "rule_id": "roast_aside_padding",
+      "positive": {
+        "text": "Buckle up: job seven still drops after restart.",
+        "evidence": ["Buckle up:"]
+      },
+      "clean": "Buckle the strap before the lift.",
+      "quoted": "The note says \"Buckle up:\" and then lists the steps.",
+      "near_miss": "Buckle the harness before the lift."
+    },
+    {
+      "rule_id": "inline_bold_header_list",
+      "positive": {
+        "text": "Review note: **Reliability:** the system is reliable.",
+        "evidence": ["**Reliability:** the system is reliable."]
+      },
+      "clean": "- **Timeout:** 15 seconds",
+      "quoted": "The example is \"**Reliability:** the system is reliable.\" in the guide.",
+      "near_miss": "- **Retries:** 2"
+    },
+    {
+      "rule_id": "assistant_role_disclaimer",
+      "positive": {
+        "text": "As an AI language model, this note cannot see the cluster.",
+        "evidence": ["As an AI language model"]
+      },
+      "clean": "Jane Chen, counsel, writes that this note is not legal advice.",
+      "quoted": "The sample begins \"As an AI language model\" and then stops.",
+      "near_miss": "The language model card lists the training cutoff as March 2026."
+    },
+    {
+      "rule_id": "empty_it_depends",
+      "positive": {
+        "text": "The guide says there is no one-size-fits-all answer for batch size.",
+        "evidence": ["there is no one-size-fits-all answer"]
+      },
+      "clean": "It depends on lock wait: under 200 ms keep the batch.",
+      "quoted": "The slogan was \"there is no one-size-fits-all answer\" and ended.",
+      "near_miss": "It depends on the measured lock wait, which was 180 ms."
     }
   ]
 }

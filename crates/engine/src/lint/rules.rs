@@ -54,6 +54,42 @@ pub enum RuleCatalog {
     ExcessiveDashDensity,
     /// Excessive emoji density.
     ExcessiveEmojiDensity,
+    /// Sycophantic affirmation before the claim.
+    SycophanticAffirmation,
+    /// A careful-hedge opener before the claim.
+    CarefulHedgeOpen,
+    /// A first-person capability disclaimer.
+    AssistantCapabilityDisclaimer,
+    /// A packaged key-takeaway opener.
+    KeyTakeawayPackaging,
+    /// An empty both-sides frame.
+    EmptyBothSides,
+    /// Casual direct address in a finished note.
+    CasualDirectAddress,
+    /// A certainty-theater frame.
+    CertaintyTheater,
+    /// An offered follow-up the reader did not ask for.
+    OfferedFollowups,
+    /// A meta breakdown opener.
+    BreakdownMetaOpener,
+    /// A knowledge-cutoff disclaimer.
+    KnowledgeCutoffDisclaimer,
+    /// Speculation that fills a missing source.
+    SourceGapSpeculation,
+    /// A canned notability blurb.
+    CannedNotabilityBlurb,
+    /// Leftover paired template placeholders.
+    PlaceholderTemplateResidue,
+    /// Scientific-register padding.
+    ScientificRegisterPadding,
+    /// A roast aside before the claim.
+    RoastAsidePadding,
+    /// A decorative bold header that restates its label.
+    InlineBoldHeaderList,
+    /// An assistant role disclaimer.
+    AssistantRoleDisclaimer,
+    /// An empty it-depends scaffold.
+    EmptyItDepends,
 }
 
 impl RuleCatalog {
@@ -82,11 +118,29 @@ impl RuleCatalog {
             Self::ExcessiveExclamation => "excessive_exclamation",
             Self::ExcessiveDashDensity => "excessive_dash_density",
             Self::ExcessiveEmojiDensity => "excessive_emoji_density",
+            Self::SycophanticAffirmation => "sycophantic_affirmation",
+            Self::CarefulHedgeOpen => "careful_hedge_open",
+            Self::AssistantCapabilityDisclaimer => "assistant_capability_disclaimer",
+            Self::KeyTakeawayPackaging => "key_takeaway_packaging",
+            Self::EmptyBothSides => "empty_both_sides",
+            Self::CasualDirectAddress => "casual_direct_address",
+            Self::CertaintyTheater => "certainty_theater",
+            Self::OfferedFollowups => "offered_followups",
+            Self::BreakdownMetaOpener => "breakdown_meta_opener",
+            Self::KnowledgeCutoffDisclaimer => "knowledge_cutoff_disclaimer",
+            Self::SourceGapSpeculation => "source_gap_speculation",
+            Self::CannedNotabilityBlurb => "canned_notability_blurb",
+            Self::PlaceholderTemplateResidue => "placeholder_template_residue",
+            Self::ScientificRegisterPadding => "scientific_register_padding",
+            Self::RoastAsidePadding => "roast_aside_padding",
+            Self::InlineBoldHeaderList => "inline_bold_header_list",
+            Self::AssistantRoleDisclaimer => "assistant_role_disclaimer",
+            Self::EmptyItDepends => "empty_it_depends",
         }
     }
 
     /// Every catalog family, in matcher order.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 39] = [
         Self::PrefabricatedSceneSetting,
         Self::ContrastiveReframe,
         Self::StackedTricolon,
@@ -108,6 +162,24 @@ impl RuleCatalog {
         Self::ExcessiveExclamation,
         Self::ExcessiveDashDensity,
         Self::ExcessiveEmojiDensity,
+        Self::SycophanticAffirmation,
+        Self::CarefulHedgeOpen,
+        Self::AssistantCapabilityDisclaimer,
+        Self::KeyTakeawayPackaging,
+        Self::EmptyBothSides,
+        Self::CasualDirectAddress,
+        Self::CertaintyTheater,
+        Self::OfferedFollowups,
+        Self::BreakdownMetaOpener,
+        Self::KnowledgeCutoffDisclaimer,
+        Self::SourceGapSpeculation,
+        Self::CannedNotabilityBlurb,
+        Self::PlaceholderTemplateResidue,
+        Self::ScientificRegisterPadding,
+        Self::RoastAsidePadding,
+        Self::InlineBoldHeaderList,
+        Self::AssistantRoleDisclaimer,
+        Self::EmptyItDepends,
     ];
 }
 
@@ -218,6 +290,7 @@ fn collect_style(
     if enabled(excluded, RuleCatalog::ExcessiveEmojiDensity) {
         style_rules::check_excessive_emoji_density(text, quotes, findings);
     }
+    super::impression::check_impression_rules(text, quotes, findings, excluded);
 }
 
 pub(crate) fn quoted_spans(text: &str) -> Vec<Range<usize>> {

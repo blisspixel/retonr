@@ -132,14 +132,6 @@ static FOLDED_PATTERNS: &[FoldedPattern] = &[
         false,
     ),
     residue(
-        "as an ai language model",
-        RuleCatalog::ConversationalResidue,
-        OPENING,
-        false,
-        false,
-        false,
-    ),
-    residue(
         "it's important to note",
         RuleCatalog::ThroatClearing,
         THROAT,

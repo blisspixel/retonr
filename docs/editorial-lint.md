@@ -85,6 +85,17 @@ No catalog family is intentionally exact. Disabling one rule removes that
 rule's held-out positive and leaves the other positives in place. The lint
 command runs the full catalog.
 
+The model-impression corpus and the assistant-residue corpus are scored by
+this catalog. Their families include sycophantic affirmation, a careful-hedge
+opener, a first-person capability disclaimer, packaged takeaways, empty
+both-sides framing, casual address, certainty theater, an unasked follow-up,
+a meta breakdown opener, a knowledge-cutoff disclaimer, source-gap speculation,
+a canned notability blurb, leftover `[Company]` and `[value]` placeholders
+together, scientific-register padding, a roast aside, a bold header that
+restates its label, an assistant role disclaimer, and an empty one-size-fits-all
+close. A quoted phrase stays unmatched. The structural families in
+`editorial_prose_v1.json` remain annotated and are not catalog rules yet.
+
 ## Initial rule families
 
 The initial lint catalog should cover:
