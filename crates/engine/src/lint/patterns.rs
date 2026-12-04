@@ -13,7 +13,18 @@ use super::rules::{RuleCatalog, is_inside_quotes};
 
 const SCENE_CUES: [&str; 3] = ["landscape", "era", "climate"];
 const CONTRASTIVE_OPENERS: [&str; 3] = ["not just", "not merely", "not only"];
-const CONTRASTIVE_CLOSERS: [&str; 3] = ["; it is", ", but", "; but"];
+const CONTRASTIVE_CLOSERS: [&str; 5] = ["; it is", ", but", "; but", ", it's", ", it is"];
+const COPULA_OPENERS: [&str; 8] = [
+    "it's not",
+    "it is not",
+    "it isn't",
+    "this isn't",
+    "this is not",
+    "that's not",
+    "that is not",
+    "that isn't",
+];
+const COPULA_ARTICLES: [&str; 3] = ["a ", "an ", "the "];
 const QUESTION_OPENERS: [&str; 3] = ["the result?", "the answer?", "the upshot?"];
 const QUESTION_BUZZWORDS: [&str; 4] = ["seamless", "robust", "intuitive", "effortless"];
 const PUFFERY: [&str; 6] = [
@@ -51,7 +62,7 @@ pub(crate) fn contrastive_variants(
             floor: 1,
             per_thousand: 2,
         },
-        contrastive_at,
+        contrastive_detect,
     );
 }
 
@@ -150,6 +161,9 @@ pub(crate) fn significance_variants(
             "significant milestone",
             "marks a new era",
             "historic turning point",
+            "a testament to",
+            "plays a crucial role",
+            "plays a pivotal role",
         ],
     );
 }
@@ -281,6 +295,10 @@ fn scene_at(text: &str, index: usize) -> Option<(usize, usize)> {
     Some((index, cue_end))
 }
 
+fn contrastive_detect(text: &str, index: usize) -> Option<(usize, usize)> {
+    contrastive_at(text, index).or_else(|| copula_contrast_at(text, index))
+}
+
 fn contrastive_at(text: &str, index: usize) -> Option<(usize, usize)> {
     let opener_end = CONTRASTIVE_OPENERS
         .iter()
@@ -294,6 +312,60 @@ fn contrastive_at(text: &str, index: usize) -> Option<(usize, usize)> {
         .filter_map(|closer| earliest_ending(text, opener_end, window_end, closer))
         .min()?;
     Some((index, closer_end))
+}
+
+fn copula_contrast_at(text: &str, index: usize) -> Option<(usize, usize)> {
+    let opener_end = COPULA_OPENERS
+        .iter()
+        .find_map(|opener| match_folded(text, index, opener))?;
+    if !word_bounded(text, index, opener_end) || !text[opener_end..].starts_with(' ') {
+        return None;
+    }
+    let after_article = COPULA_ARTICLES
+        .iter()
+        .find_map(|article| match_folded(text, opener_end + 1, article))?;
+    let mut cursor = after_article;
+    let mut words = 0;
+    loop {
+        let word_end = plain_word(text, cursor)?;
+        words += 1;
+        if words > 4 {
+            return None;
+        }
+        if text[word_end..].starts_with(',') {
+            cursor = word_end;
+            break;
+        }
+        if words < 4 && text[word_end..].starts_with(' ') {
+            cursor = word_end + 1;
+            continue;
+        }
+        return None;
+    }
+    [", it's", ", it is"]
+        .iter()
+        .find_map(|closer| match_folded(text, cursor, closer))
+        .filter(|end| {
+            text[*end..]
+                .chars()
+                .next()
+                .is_none_or(|character| !character.is_alphanumeric())
+        })
+        .map(|end| (index, end))
+}
+
+fn plain_word(text: &str, start: usize) -> Option<usize> {
+    let mut length = 0_usize;
+    for character in text.get(start..)?.chars() {
+        if !character.is_ascii_alphabetic() {
+            break;
+        }
+        length += character.len_utf8();
+        if length > 16 {
+            return None;
+        }
+    }
+    (2..=16).contains(&length).then_some(start + length)
 }
 
 fn reader_at(text: &str, index: usize) -> Option<(usize, usize)> {

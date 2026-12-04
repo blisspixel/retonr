@@ -63,7 +63,9 @@ count skin-tone modifiers, variation selectors, or joiners as separate marks,
 and it is not the Unicode emoji property. Stacked tricolons are two or more
 single-token lists of the form "word, word, and word". Contrastive reframes
 match "not just", "not merely", or "not only" followed within 80 characters by
-"; it is", ", but", or "; but".
+"; it is", ", but", "; but", ", it's", or ", it is". They also match a short
+article phrase of the form "it's not a cache, it's" or "it is not the cache, it is".
+"It is not ready, it is late" and "it is not 12, it is 14" stay unmatched.
 
 A document under 1,000 words uses an absolute floor: 3 for dashes and emoji,
 2 for stacked tricolons, and 1 for a contrastive reframe. A longer document

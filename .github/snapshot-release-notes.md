@@ -38,6 +38,12 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   A quoted phrase stays unmatched. Twelve structural families stay annotated,
   including nominalization, noun stacks, and bare words such as `Recently`.
   Lint still makes no authorship or detector claim.
+- `retonr lint` matches the negative-parallel formula `it's not a cache, it's`
+  and `not just a tool, it's`, plus the stock phrases `a testament to` and
+  `plays a crucial role` or `plays a pivotal role`. `It is not ready, it is late`,
+  `it is not 12, it is 14`, `plays a role`, and `last will and testament` stay
+  unmatched. A quoted phrase stays unmatched. Lint still makes no authorship
+  or detector claim.
 - A `semantic_uncertain` abstention includes `semantic_note`. Touch-up accepts
   punctuation and capitalization only. Removing or replacing a word, including a
   lint-flagged residue span, stays an abstention until a wider edit level is
