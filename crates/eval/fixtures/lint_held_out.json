@@ -391,6 +391,86 @@
       "clean": "It depends on lock wait: under 200 ms keep the batch.",
       "quoted": "The slogan was \"there is no one-size-fits-all answer\" and ended.",
       "near_miss": "It depends on the measured lock wait, which was 180 ms."
+    },
+    {
+      "rule_id": "circumlocution_padding",
+      "positive": {
+        "text": "The note says payment slipped due to the fact that the vendor missed Friday.",
+        "evidence": ["due to the fact that"]
+      },
+      "clean": "Payment is due in the event that delivery fails on Friday.",
+      "quoted": "The clause says \"due to the fact that\" and then names the vendor.",
+      "near_miss": "We paused hiring in order to reduce cost after demand fell."
+    },
+    {
+      "rule_id": "hedge_stack",
+      "positive": {
+        "text": "The reviewer wrote that the patch may possibly suggest a lock leak.",
+        "evidence": ["may possibly suggest"]
+      },
+      "clean": "The change may have improved the lock wait, though the interval crosses zero.",
+      "quoted": "The comment says \"may possibly suggest\" and stops.",
+      "near_miss": "The client could retry when the lock is busy."
+    },
+    {
+      "rule_id": "disclaimer_pileup",
+      "positive": {
+        "text": "Release note. This list is not exhaustive. Results may vary by environment.",
+        "evidence": ["This list is not exhaustive.", "Results may vary by environment."]
+      },
+      "clean": "This notice is required by the licence and does not limit statutory rights.",
+      "quoted": "The footer says \"This list is not exhaustive. Results may vary by environment.\" and stops.",
+      "near_miss": "This list is not exhaustive. The four backends are listed above."
+    },
+    {
+      "rule_id": "anaphoric_opener_repetition",
+      "positive": {
+        "text": "This means the lease is blocked. This ensures the hash stays put. This allows a retry after noon.",
+        "evidence": ["This means", "This ensures", "This allows"]
+      },
+      "clean": "This flag disables the cache. This flag is read once when the process starts.",
+      "quoted": "The log says \"This means the lease is blocked. This ensures the hash stays put. This allows a retry after noon.\"",
+      "near_miss": "This means the lease is blocked. This ensures the hash stays put."
+    },
+    {
+      "rule_id": "vacuous_definitional_opener",
+      "positive": {
+        "text": "Retry budgeting is a term used to describe how retries are assigned.",
+        "evidence": ["is a term used to describe"]
+      },
+      "clean": "Retry budget: the delay allowed for each attempt so the total stays within the objective.",
+      "quoted": "The glossary says \"is a term used to describe\" and then gives the formula.",
+      "near_miss": "A retry budget assigns each attempt a maximum delay."
+    },
+    {
+      "rule_id": "roadmap_meta_signposting",
+      "positive": {
+        "text": "In this section we will explore the lease path before the copy.",
+        "evidence": ["In this section we will explore"]
+      },
+      "clean": "Section 2 states the lease path and the copy that follows it.",
+      "quoted": "The outline says \"In this section we will explore\" and then lists causes.",
+      "near_miss": "The thesis requires a roadmap paragraph before the causes."
+    },
+    {
+      "rule_id": "bullet_label_tautology",
+      "positive": {
+        "text": "Ops note. Scalability: the system is scalable.",
+        "evidence": ["Scalability: the system is scalable."]
+      },
+      "clean": "Scalability: adds replicas up to 12 without a restart.",
+      "quoted": "The sample is \"Scalability: the system is scalable.\" in the draft.",
+      "near_miss": "Scalability: the system is ready for the Tuesday window."
+    },
+    {
+      "rule_id": "false_consensus_marker",
+      "positive": {
+        "text": "Everyone knows that a second page cuts tickets for the night shift.",
+        "evidence": ["Everyone knows that"]
+      },
+      "clean": "The 2026 night-shift survey found that 44 of 48 teams agreed the guide reduced ticket volume.",
+      "quoted": "The draft says \"Everyone knows that\" and then cites the survey.",
+      "near_miss": "The on-call notes say the team knows the guide cut ticket volume."
     }
   ]
 }

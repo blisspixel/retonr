@@ -26,9 +26,18 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   include sycophantic affirmation, a first-person capability disclaimer,
   packaged takeaways, empty both-sides framing, a knowledge-cutoff disclaimer,
   leftover `[Company]` and `[value]` placeholders together, and an empty
-  one-size-fits-all close. A quoted phrase stays unmatched. The structural
-  prose families stay annotated and are not catalog rules yet. Lint still
+  one-size-fits-all close. A quoted phrase stays unmatched. Lint still
   makes no authorship or detector claim.
+- `retonr lint` scores eight prose families that were already annotated:
+  `due to the fact that` and `at this point in time`, the stack
+  `may possibly suggest`, `is a term used to describe`,
+  `in this section we will explore`, a label that restates itself
+  (`Scalability: the system is scalable.`), `everyone knows that`, a pileup
+  of canned disclaimers, and three anaphoric openers such as `This means`.
+  One canned disclaimer stays quiet. Two anaphoric openers stay quiet.
+  A quoted phrase stays unmatched. Twelve structural families stay annotated,
+  including nominalization, noun stacks, and bare words such as `Recently`.
+  Lint still makes no authorship or detector claim.
 - A `semantic_uncertain` abstention includes `semantic_note`. Touch-up accepts
   punctuation and capitalization only. Removing or replacing a word, including a
   lint-flagged residue span, stays an abstention until a wider edit level is

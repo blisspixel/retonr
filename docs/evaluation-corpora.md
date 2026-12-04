@@ -31,8 +31,11 @@ repository license:
 - `editorial_slop_v1.json` covers 12 denser current pattern families with one paired
   clean control per rule.
 - `editorial_prose_v1.json` covers 20 structural, rhetorical, and evidential families
-  with one paired clean control per rule, across five channels. Those families
-  stay annotated ahead of the catalog, except the shipped phrase `Studies show`.
+  with one paired clean control per rule, across five channels. The linter scores
+  eight of them: circumlocution, stacked hedges, disclaimer pileups, repeated
+  anaphoric openers, vacuous definitional openers, roadmap meta-signposts,
+  self-restating labels, and false-consensus markers. `Studies show` still
+  scores as `vague_attribution`. The other twelve families stay annotated.
 - `editorial_model_impressions_v1.json` covers 8 assistant-residue families
   (sycophantic affirmation, hedge openings, capability disclaimers, takeaway
   packaging, empty both-sides framing, casual address, certainty theater, and
