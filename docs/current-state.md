@@ -1008,9 +1008,14 @@ semantics, nor qualification.
   column). Text output prints the location and escapes the evidence. Families
   that began as one sentence also match a bounded variant without a second
   finding on the original sentence. Dashes (U+2014, U+2013, and ` -- `), a
-  bounded emoji set, stacked single-token tricolons, and contrastive "not
-  just/merely/only" formulas use a short-document floor and a per-1,000-word
-  rate. Emoji matching is that block list, not the Unicode emoji property.
+  bounded emoji set, stacked single-token tricolons, and contrastive formulas
+  use a short-document floor and a per-1,000-word rate. Contrastive formulas
+  include "not just/merely/only" closed by ", but", "; but", "; it is",
+  ", it's", or ", it is", and a short article phrase such as
+  "it's not a cache, it's". "It is not ready, it is late" stays unmatched.
+  Empty-significance phrases include "a testament to", "plays a crucial role",
+  and "plays a pivotal role". Emoji matching is that block list, not the
+  Unicode emoji property.
   Folded residue also matches `delves into` and a sentence-final `Let's dive in`
   or `lets dive in`. It does not match past-tense `delved into`, a name such as
   `Delves`, a bare `dive into`, or `dive in` followed by another word.

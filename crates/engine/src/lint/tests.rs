@@ -238,11 +238,105 @@ fn delve_and_dive_in_families_report_the_phrase_and_leave_literal_uses() {
         "{evidence:?}"
     );
     assert!(
-        evidence
-            .iter()
-            .all(|(_, text)| !text.to_ascii_lowercase().contains("not just")),
+        evidence.contains(&("contrastive_reframe", "not just a tool, it's")),
         "{evidence:?}"
     );
+}
+
+fn evidence_of(findings: &[EditorialFinding]) -> Vec<(&str, &str)> {
+    findings
+        .iter()
+        .map(|finding| (finding.rule_id.as_str(), finding.evidence.as_str()))
+        .collect()
+}
+
+#[test]
+fn negative_parallelism_and_stock_significance_report_the_phrase() {
+    let formula = lint_text("The note says it's not a cache, it's a ledger.");
+    assert_eq!(
+        evidence_of(&formula),
+        [("contrastive_reframe", "it's not a cache, it's")]
+    );
+    let folded = lint_text("The note says it\u{2019}s not a cache, it\u{2019}s a ledger.");
+    assert_eq!(
+        evidence_of(&folded),
+        [(
+            "contrastive_reframe",
+            "it\u{2019}s not a cache, it\u{2019}s"
+        )]
+    );
+    for (text, span) in [
+        (
+            "The note says it is not the cache, it is a ledger.",
+            "it is not the cache, it is",
+        ),
+        (
+            "The note says it isn't a cache, it's a ledger.",
+            "it isn't a cache, it's",
+        ),
+        (
+            "The note says this isn't a bug, it's a gap.",
+            "this isn't a bug, it's",
+        ),
+        (
+            "The note says this is not a bug, it is a gap.",
+            "this is not a bug, it is",
+        ),
+        (
+            "The note says that's not a cache, it's a ledger.",
+            "that's not a cache, it's",
+        ),
+        (
+            "The note says that is not the cache, it is a ledger.",
+            "that is not the cache, it is",
+        ),
+        (
+            "The note says that isn't a cache, it's a ledger.",
+            "that isn't a cache, it's",
+        ),
+        (
+            "The note says it's not a very fast local cache, it's a ledger.",
+            "it's not a very fast local cache, it's",
+        ),
+    ] {
+        assert_eq!(
+            evidence_of(&lint_text(text)),
+            [("contrastive_reframe", span)],
+            "{text}"
+        );
+    }
+    let testament = lint_text("The outage is a testament to the missing timeout.");
+    assert_eq!(
+        evidence_of(&testament),
+        [("empty_significance", "a testament to")]
+    );
+    let role = lint_text("The cache plays a crucial role in failover.");
+    assert_eq!(
+        evidence_of(&role),
+        [("empty_significance", "plays a crucial role")]
+    );
+    let pivotal = lint_text("The cache plays a pivotal role in failover.");
+    assert_eq!(
+        evidence_of(&pivotal),
+        [("empty_significance", "plays a pivotal role")]
+    );
+
+    for text in [
+        "It is not ready, it is late.",
+        "It is not 12, it is 14.",
+        "The note says it's not a very fast local disk cache, it's a ledger.",
+        "The patch is not only a rename.",
+        "The last will and testament names the executor.",
+        "The cache plays a role in failover.",
+        "The crucial section of the lock table is the wait list.",
+        "She wrote \"it's not a cache, it's a ledger\" and stopped.",
+    ] {
+        let findings = lint_text(text);
+        assert!(
+            findings.is_empty(),
+            "{text:?} should stay clean: {findings:?}"
+        );
+    }
 }
 
 #[test]

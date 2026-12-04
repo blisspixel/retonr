@@ -183,7 +183,9 @@ retonr lint source.txt --candidate candidate.txt --fail-on-findings
 Text output names `line N col M` for each finding and escapes the matched phrase.
 JSON includes the family id and that phrase span. A clean result is not an
 authorship or detector result. Dashes, emoji, stacked tricolons, and contrastive
-formulas are density checks: a few in a long document stay quiet. Lint matches
+formulas are density checks: a few in a long document stay quiet. A short
+contrast such as `it's not a cache, it's` matches; `it is not 12, it is 14`
+stays quiet. Lint matches
 `delves into` and a sentence-final `Let's dive in` or `lets dive in`. It leaves
 `delved into`, `dive into`, and `dive in` followed by another word unmatched.
 
