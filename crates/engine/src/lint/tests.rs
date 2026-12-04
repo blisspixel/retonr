@@ -340,6 +340,76 @@ fn negative_parallelism_and_stock_significance_report_the_phrase() {
 }
 
 #[test]
+fn contracted_affirmation_followup_and_both_sides_match_the_closed_phrase() {
+    for (text, rule, span) in [
+        (
+            "You are absolutely right that the lease expired.",
+            "sycophantic_affirmation",
+            "You are absolutely right",
+        ),
+        (
+            "You're absolutely right that the lease expired.",
+            "sycophantic_affirmation",
+            "You're absolutely right",
+        ),
+        (
+            "You\u{2019}re absolutely right that the lease expired.",
+            "sycophantic_affirmation",
+            "You\u{2019}re absolutely right",
+        ),
+        (
+            "You're absolutely right, the lease expired.",
+            "sycophantic_affirmation",
+            "You're absolutely right",
+        ),
+        (
+            "If you would like, I can also attach the checksum.",
+            "offered_followups",
+            "If you would like, I can also",
+        ),
+        (
+            "If you'd like, I can also attach the checksum.",
+            "offered_followups",
+            "If you'd like, I can also",
+        ),
+        (
+            "If you\u{2019}d like, I can also attach the checksum.",
+            "offered_followups",
+            "If you\u{2019}d like, I can also",
+        ),
+    ] {
+        assert_eq!(evidence_of(&lint_text(text)), [(rule, span)], "{text}");
+    }
+    assert_eq!(
+        evidence_of(&lint_text(
+            "On the one hand, the lease is short. On the other hand, the hash is exact.",
+        )),
+        [
+            ("empty_both_sides", "On the one hand"),
+            ("empty_both_sides", "On the other hand"),
+        ]
+    );
+    assert_eq!(
+        evidence_of(&lint_text(
+            "On one hand, the lease is short. On the other hand, the hash is exact.",
+        )),
+        [
+            ("empty_both_sides", "On one hand"),
+            ("empty_both_sides", "On the other hand"),
+        ]
+    );
+    for text in [
+        "You are right that the lease expired.",
+        "I can also attach the checksum when the job finishes.",
+        "She wrote \"You're absolutely right\" and stopped.",
+        "The note says \"If you'd like, I can also\" and stops.",
+        "Place the probe on the one hand and the clip on the other hand.",
+    ] {
+        assert_eq!(lint_text(text), [], "{text}");
+    }
+}
+
+#[test]
 fn folded_residue_catches_common_assistant_lines_and_leaves_ordinary_prose() {
     let caught = [
         (
