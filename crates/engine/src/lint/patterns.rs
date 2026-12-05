@@ -11,7 +11,9 @@ use super::ordinal::Rate;
 use super::residue::{char_limited_end, match_folded, next_char_len, word_bounded};
 use super::rules::{RuleCatalog, is_inside_quotes};
 
-const SCENE_CUES: [&str; 3] = ["landscape", "era", "climate"];
+const SCENE_OPENERS: [&str; 3] = ["in today's", "in the ever-evolving", "in an increasingly"];
+const SCENE_CUES: [&str; 4] = ["landscape", "era", "climate", "world"];
+const SCENE_PHRASES: [&str; 2] = ["in this day and age", "as we navigate the complexities"];
 const CONTRASTIVE_OPENERS: [&str; 3] = ["not just", "not merely", "not only"];
 const CONTRASTIVE_CLOSERS: [&str; 5] = ["; it is", ", but", "; but", ", it's", ", it is"];
 const COPULA_OPENERS: [&str; 8] = [
@@ -37,6 +39,14 @@ const PUFFERY: [&str; 6] = [
 ];
 
 pub(crate) fn scene_variants(text: &str, quotes: &[Range<usize>], findings: &mut FindingCollector) {
+    super::ordinal::emit_phrases(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::PrefabricatedSceneSetting,
+        "Prefabricated introductory scene-setting cliche",
+        &SCENE_PHRASES,
+    );
     super::ordinal::emit_windows(
         text,
         quotes,
@@ -164,6 +174,7 @@ pub(crate) fn significance_variants(
             "a testament to",
             "plays a crucial role",
             "plays a pivotal role",
+            "plays a critical role",
         ],
     );
 }
@@ -283,7 +294,9 @@ pub(super) fn accept(
 }
 
 fn scene_at(text: &str, index: usize) -> Option<(usize, usize)> {
-    let opener_end = match_folded(text, index, "in today's")?;
+    let opener_end = SCENE_OPENERS
+        .iter()
+        .find_map(|opener| match_folded(text, index, opener))?;
     if !word_bounded(text, index, opener_end) {
         return None;
     }

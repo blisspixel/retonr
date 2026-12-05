@@ -152,6 +152,57 @@ fn development_sentences_keep_one_finding_and_their_original_evidence() {
 }
 
 #[test]
+fn scene_openers_and_critical_role_match_the_closed_phrase() {
+    let matched = [
+        (
+            "In the ever-evolving landscape, releases slip.",
+            "prefabricated_scene_setting",
+            "In the ever-evolving landscape",
+        ),
+        (
+            "In an increasingly digital world, the timeout is 30 seconds.",
+            "prefabricated_scene_setting",
+            "In an increasingly digital world",
+        ),
+        (
+            "In this day and age, the timeout is 30 seconds.",
+            "prefabricated_scene_setting",
+            "In this day and age",
+        ),
+        (
+            "As we navigate the complexities of the rollout, the timeout stays.",
+            "prefabricated_scene_setting",
+            "As we navigate the complexities",
+        ),
+        (
+            "The cache plays a critical role in failover.",
+            "empty_significance",
+            "plays a critical role",
+        ),
+    ];
+    for (text, rule, span) in matched {
+        let findings = lint_text(text);
+        assert_eq!(
+            findings
+                .iter()
+                .map(|finding| (finding.rule_id.as_str(), finding.evidence.as_str()))
+                .collect::<Vec<_>>(),
+            [(rule, span)],
+            "{text}"
+        );
+    }
+    for text in [
+        "The ever-evolving requirements list grew.",
+        "The load is increasingly digital.",
+        "The 2026 survey maps the digital advertising landscape.",
+        "The critical section of the lock table is the wait list.",
+        "She wrote \"in this day and age\" and stopped.",
+    ] {
+        assert_eq!(lint_text(text), [], "{text}");
+    }
+}
+
+#[test]
 fn density_uses_a_short_document_floor_and_a_per_thousand_word_rate() {
     assert_eq!(lint_text("The draft is clear, short, and specific."), []);
     let en_dash = lint_text("North \u{2013} south \u{2013} east \u{2013} west.");

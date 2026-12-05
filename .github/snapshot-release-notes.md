@@ -49,6 +49,11 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   sentence-start `On the one hand` matches with `On one hand`. `You are right
   that`, `I can also attach`, and a quoted phrase stay unmatched. Lint still
   makes no authorship or detector claim.
+- `retonr lint` matches scene-setting openers `in the ever-evolving landscape`,
+  `in an increasingly digital world`, `in this day and age`, and
+  `as we navigate the complexities`. It also matches `plays a critical role`.
+  `The ever-evolving requirements list`, a bare landscape, and a quoted phrase
+  stay unmatched. Lint still makes no authorship or detector claim.
 - A non-UTF-8 `lint` or `check` input exits 1 as an operational
   `input_unreadable` error. The text names the path and whether it was the
   source, candidate, or writing sample, and says to save the file as UTF-8 or

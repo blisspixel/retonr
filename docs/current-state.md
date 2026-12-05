@@ -1014,7 +1014,11 @@ semantics, nor qualification.
   ", it's", or ", it is", and a short article phrase such as
   "it's not a cache, it's". "It is not ready, it is late" stays unmatched.
   Empty-significance phrases include "a testament to", "plays a crucial role",
-  and "plays a pivotal role". Emoji matching is that block list, not the
+  "plays a pivotal role", and "plays a critical role". Scene-setting also
+  matches "in the ever-evolving" or "in an increasingly" before landscape,
+  era, climate, or world, plus "in this day and age" and
+  "as we navigate the complexities". "The ever-evolving requirements list"
+  stays unmatched. Emoji matching is that block list, not the
   Unicode emoji property.
   Folded residue also matches `delves into` and a sentence-final `Let's dive in`
   or `lets dive in`. It does not match past-tense `delved into`, a name such as
