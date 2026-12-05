@@ -66,6 +66,11 @@ match "not just", "not merely", or "not only" followed within 80 characters by
 "; it is", ", but", "; but", ", it's", or ", it is". They also match a short
 article phrase of the form "it's not a cache, it's" or "it is not the cache, it is".
 "It is not ready, it is late" and "it is not 12, it is 14" stay unmatched.
+Scene-setting also matches "in the ever-evolving" or "in an increasingly"
+before "landscape", "era", "climate", or "world", and the closed lines
+"in this day and age" and "as we navigate the complexities".
+"The ever-evolving requirements list" stays unmatched. Empty significance
+also matches "plays a critical role".
 
 A document under 1,000 words uses an absolute floor: 3 for dashes and emoji,
 2 for stacked tricolons, and 1 for a contrastive reframe. A longer document
