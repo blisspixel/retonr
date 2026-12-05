@@ -39,6 +39,9 @@ pub(super) fn check_prose_rules(
     if excluded != Some(RuleCatalog::BulletLabelTautology) {
         emit_bullet_tautology(text, quotes, findings);
     }
+    if excluded != Some(RuleCatalog::EmptySignificance) {
+        emit_trailing_importance(text, quotes, findings);
+    }
 }
 
 const FAMILIES: &[Family] = &[
@@ -219,6 +222,57 @@ fn match_at(text: &str, index: usize, patterns: &[Phrase]) -> Option<usize> {
         }
     }
     best
+}
+
+const TRAILING_IMPORTANCE: &[&str] = &[
+    "highlighting the importance",
+    "underscoring the importance",
+    "reflecting a broader",
+];
+
+fn emit_trailing_importance(text: &str, quotes: &[Range<usize>], findings: &mut FindingCollector) {
+    let mut ordinals = ExactOrdinals::new();
+    let mut index = 0;
+    while index < text.len() {
+        let Some(end) = trailing_importance_at(text, index) else {
+            index += next_char_len(text, index);
+            continue;
+        };
+        let evidence = &text[index..end];
+        let occurrence = ordinals.note(evidence, index);
+        if accept(
+            text,
+            quotes,
+            findings,
+            RuleCatalog::EmptySignificance,
+            index,
+            end,
+        ) {
+            push_finding(
+                findings,
+                text,
+                RuleCatalog::EmptySignificance,
+                evidence,
+                index,
+                occurrence,
+                "Empty claim of historic significance",
+            );
+        }
+        index = end;
+    }
+}
+
+/// A trailing participial after a comma. The loose ", improving performance"
+/// shape stays quiet.
+fn trailing_importance_at(text: &str, index: usize) -> Option<usize> {
+    let end = TRAILING_IMPORTANCE
+        .iter()
+        .find_map(|phrase| match_folded(text, index, phrase))?;
+    if !word_bounded(text, index, end) {
+        return None;
+    }
+    let before = text[..index].trim_end_matches([' ', '\t']);
+    before.ends_with(',').then_some(end)
 }
 
 fn emit_bullet_tautology(text: &str, quotes: &[Range<usize>], findings: &mut FindingCollector) {

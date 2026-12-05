@@ -54,6 +54,10 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   `as we navigate the complexities`. It also matches `plays a critical role`.
   `The ever-evolving requirements list`, a bare landscape, and a quoted phrase
   stay unmatched. Lint still makes no authorship or detector claim.
+- `retonr lint` matches a comma-led `highlighting the importance`,
+  `underscoring the importance`, or `reflecting a broader` as empty significance.
+  `, improving performance` and `is highlighting the importance` stay unmatched.
+  Lint still makes no authorship or detector claim.
 - A non-UTF-8 `lint` or `check` input exits 1 as an operational
   `input_unreadable` error. The text names the path and whether it was the
   source, candidate, or writing sample, and says to save the file as UTF-8 or

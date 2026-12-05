@@ -152,6 +152,42 @@ fn development_sentences_keep_one_finding_and_their_original_evidence() {
 }
 
 #[test]
+fn trailing_importance_matches_only_after_a_comma() {
+    let matched = [
+        (
+            "The timeout slipped, highlighting the importance of the budget.",
+            "highlighting the importance",
+        ),
+        (
+            "The outage spread, underscoring the importance of the page.",
+            "underscoring the importance",
+        ),
+        (
+            "The queue grew, reflecting a broader capacity gap.",
+            "reflecting a broader",
+        ),
+    ];
+    for (text, span) in matched {
+        let findings = lint_text(text);
+        assert_eq!(
+            findings
+                .iter()
+                .map(|finding| (finding.rule_id.as_str(), finding.evidence.as_str()))
+                .collect::<Vec<_>>(),
+            [("empty_significance", span)],
+            "{text}"
+        );
+    }
+    for text in [
+        "The cache stores recent results, improving performance.",
+        "The report is highlighting the importance of the timeout.",
+        "She wrote \"highlighting the importance\" and stopped.",
+    ] {
+        assert_eq!(lint_text(text), [], "{text}");
+    }
+}
+
+#[test]
 fn scene_openers_and_critical_role_match_the_closed_phrase() {
     let matched = [
         (

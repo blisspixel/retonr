@@ -70,7 +70,9 @@ Scene-setting also matches "in the ever-evolving" or "in an increasingly"
 before "landscape", "era", "climate", or "world", and the closed lines
 "in this day and age" and "as we navigate the complexities".
 "The ever-evolving requirements list" stays unmatched. Empty significance
-also matches "plays a critical role".
+also matches "plays a critical role", and a comma-led "highlighting the
+importance", "underscoring the importance", or "reflecting a broader".
+", improving performance" and "is highlighting the importance" stay unmatched.
 
 A document under 1,000 words uses an absolute floor: 3 for dashes and emoji,
 2 for stacked tricolons, and 1 for a contrastive reframe. A longer document

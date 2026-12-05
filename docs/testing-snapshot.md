@@ -189,6 +189,7 @@ contrast such as `it's not a cache, it's` matches; `it is not 12, it is 14`
 stays quiet. `You're absolutely right` and `If you'd like, I can also` match;
 `You are right that` stays quiet. `In the ever-evolving landscape` and
 `in this day and age` match; `the ever-evolving requirements list` stays quiet.
+`, highlighting the importance` matches; `, improving performance` stays quiet.
 Lint matches
 `delves into` and a sentence-final `Let's dive in` or `lets dive in`. It leaves
 `delved into`, `dive into`, and `dive in` followed by another word unmatched.

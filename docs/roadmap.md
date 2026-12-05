@@ -101,9 +101,23 @@ claims that one exists.
 Waves 0, 1, 2, 3, 4, 5, 6, 7, 8, and 9 have landed on main. Later waves stay open until
 their acceptance evidence is on main.
 
-Waves 1 through 7 do not block the runtime evidence attempt inside wave 10. They
-are the model-free work that makes the current CLI honest and usable. Wave 10
-still requires its own retained runtime and qualification evidence.
+## Where the plan stands
+
+Wave 10 is the next proof. It is items 1 through 5 in the
+[current build queue](#current-build-queue): a fresh Linux runtime build, reviewed
+observations, terminal qualification, one exact runtime and model pair, and a
+clean-install rewrite that repeats offline. A Windows session cannot close that
+proof. Model-free lint and CLI honesty may land beside it. That work does not
+increment the wave number, and it does not qualify a rewrite.
+
+| Issue | Wave | What stays blocked |
+| --- | --- | --- |
+| #134 | Tracker | The historical table in the issue is not the current assignment. This section is the current order |
+| #135 | 12 | Paste, light pass, and copy wait on wave 10 and on profiles |
+| #136 | 20 | Bounded PPTX waits on the DOCX contract and is outside 1.0 |
+
+Waves 11 through 20 start only after the waves they depend on. Do not start paste,
+Markdown, profiles, a desktop, or PPTX in place of wave 10.
 
 ## Product delivery checkpoints
 
@@ -231,6 +245,9 @@ Detailed trust-boundary and schema dependencies live in the
 [phase execution plans](planning/README.md), and authoritative
 [current state](current-state.md). Keep implementation history and exact evidence
 there rather than expanding this product queue with completed internal interfaces.
+
+Items 1 through 5 above are wave 10. They need a Linux host and a retained runtime.
+Items 6 through 8 follow that proof.
 
 This sequencing makes three independent outcomes visible in every release report:
 

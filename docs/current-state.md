@@ -1018,7 +1018,10 @@ semantics, nor qualification.
   matches "in the ever-evolving" or "in an increasingly" before landscape,
   era, climate, or world, plus "in this day and age" and
   "as we navigate the complexities". "The ever-evolving requirements list"
-  stays unmatched. Emoji matching is that block list, not the
+  stays unmatched. A comma-led "highlighting the importance",
+  "underscoring the importance", or "reflecting a broader" is empty
+  significance. ", improving performance" stays unmatched.
+  Emoji matching is that block list, not the
   Unicode emoji property.
   Folded residue also matches `delves into` and a sentence-final `Let's dive in`
   or `lets dive in`. It does not match past-tense `delved into`, a name such as
