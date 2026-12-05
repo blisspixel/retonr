@@ -1,34 +1,66 @@
+# Daily dependency updates. Minor and patch updates are grouped per
+# ecosystem; major updates open on their own.
+# rust-toolchain has no cooldown because cooldown is not applied to it
+# correctly yet (dependabot-core issue 16940).
 version: 2
 updates:
-  - package-ecosystem: cargo
-    directory: /
+  - package-ecosystem: "github-actions"
+    directory: "/"
     schedule:
-      interval: monthly
+      interval: "cron"
+      cronjob: "11 3 * * *"
+      timezone: "America/Los_Angeles"
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 2
+      semver-major-days: 5
     groups:
-      cargo:
+      github-actions-minor-and-patch:
         patterns:
           - "*"
-  - package-ecosystem: cargo
-    directory: /fuzz
+        update-types:
+          - "minor"
+          - "patch"
+  - package-ecosystem: "cargo"
+    directories:
+      - "/"
+      - "/fuzz"
     schedule:
-      interval: monthly
+      interval: "cron"
+      cronjob: "12 3 * * *"
+      timezone: "America/Los_Angeles"
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 2
+      semver-major-days: 5
     groups:
-      fuzz:
+      cargo-minor-and-patch:
         patterns:
           - "*"
-  - package-ecosystem: npm
-    directory: /
+        update-types:
+          - "minor"
+          - "patch"
+  - package-ecosystem: "rust-toolchain"
+    directory: "/"
     schedule:
-      interval: monthly
+      interval: "cron"
+      cronjob: "13 3 * * *"
+      timezone: "America/Los_Angeles"
+    open-pull-requests-limit: 10
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "cron"
+      cronjob: "14 3 * * *"
+      timezone: "America/Los_Angeles"
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 2
+      semver-major-days: 5
     groups:
-      npm:
+      npm-minor-and-patch:
         patterns:
           - "*"
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: monthly
-    groups:
-      github-actions:
-        patterns:
-          - "*"
+        update-types:
+          - "minor"
+          - "patch"
