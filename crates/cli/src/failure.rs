@@ -239,6 +239,19 @@ impl RunFailure {
         failure
     }
 
+    /// Paste and clipboard rewrite stay closed until a qualified local model exists.
+    ///
+    /// The refusal runs before any file or clipboard access.
+    pub fn rewrite_clipboard_unavailable() -> Self {
+        Self {
+            command: CommandName::Rewrite,
+            body: ErrorBody::new(ErrorCategory::Policy, ErrorCode::PolicyRefusal, false)
+                .with_reason("clipboard_unavailable"),
+            exit_code: ExitCode::from(crate::contract::EXIT_POLICY),
+            message: "paste and clipboard rewrite are unavailable until wave 10 qualifies a local model",
+        }
+    }
+
     /// Refuses to replace an existing destination file.
     pub fn output_exists_for(command: CommandName) -> Self {
         Self {

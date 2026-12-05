@@ -34,7 +34,10 @@ with recovery follow-up and `marking_assurance: unresolved` on every report,
 `completions`, `man`, `model list`,
 `model inspect`, and optional `model device-evidence` (`fitr`). See
 [current state](current-state.md). Optional [fitr](fitr.md) evidence is
-device measurement, not qualification.
+device measurement, not qualification. The current binary recognizes
+`--clipboard` and `--copy-output` and refuses them before any file or
+clipboard access. The paste buffer and copy-back in the examples below remain
+the planned 1.0 surface.
 
 The primary non-interactive forms are:
 

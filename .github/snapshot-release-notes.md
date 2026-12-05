@@ -58,6 +58,11 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   `underscoring the importance`, or `reflecting a broader` as empty significance.
   `, improving performance` and `is highlighting the importance` stay unmatched.
   Lint still makes no authorship or detector claim.
+- `retonr rewrite --clipboard` and `retonr rewrite --copy-output` exit 3 with
+  reason `clipboard_unavailable` before any file or clipboard access. The
+  command does not read or write the clipboard. Paste and copy-back stay
+  unavailable until wave 10 qualifies a local model. `retonr rewrite` without
+  a source or either flag remains a usage error.
 - A non-UTF-8 `lint` or `check` input exits 1 as an operational
   `input_unreadable` error. The text names the path and whether it was the
   source, candidate, or writing sample, and says to save the file as UTF-8 or

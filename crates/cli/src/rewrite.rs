@@ -199,6 +199,20 @@ mod tests {
     }
 
     #[test]
+    fn clipboard_rewrite_is_a_policy_refusal() {
+        let failure = RunFailure::rewrite_clipboard_unavailable();
+        assert_eq!(failure.command, CommandName::Rewrite);
+        assert_eq!(failure.exit_code, ExitCode::from(EXIT_POLICY));
+        assert_eq!(
+            failure.body,
+            ErrorBody::new(ErrorCategory::Policy, ErrorCode::PolicyRefusal, false)
+                .with_reason("clipboard_unavailable")
+        );
+        assert!(failure.message.contains("clipboard"));
+        assert!(failure.message.contains("wave 10"));
+    }
+
+    #[test]
     fn selected_artifact_without_runtime_is_a_compatibility_refusal() {
         let failure = RunFailure::app(CommandName::Rewrite, &AppError::GroundedRuntimeUnavailable);
         assert_eq!(failure.exit_code, ExitCode::from(EXIT_COMPATIBILITY));

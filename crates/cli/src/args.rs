@@ -21,7 +21,8 @@ Examples:
   retonr -D .retonr model list
 
 check, lint, tui, inspect, and links run in this build. rewrite needs a qualified
-local model and is not available in this build.
+local model and is not available in this build. --clipboard and --copy-output
+refuse and do not read or write the clipboard.
 
 Retonr makes small, checked copy edits toward your own style. It adds no watermark,
 tracking, or attribution. It does not test text against detectors and makes no claim
@@ -89,12 +90,22 @@ pub(crate) enum Command {
     /// Rewrite one UTF-8 source after grounded generation and engine gates.
     ///
     /// Needs a qualified local model; not available in this build.
+    /// Flags --clipboard and --copy-output refuse before any file or clipboard access.
     /// A recovered generation binding can attach in-process fake-backend
     /// conformance. The command does not start a runtime or access the network.
     Rewrite {
         /// UTF-8 source file, directory, or - for standard input.
-        #[arg(value_name = "SOURCE")]
-        source: PathBuf,
+        #[arg(
+            value_name = "SOURCE",
+            required_unless_present_any = ["clipboard", "copy_output"]
+        )]
+        source: Option<PathBuf>,
+        /// Request a clipboard read. This build refuses and does not read the clipboard.
+        #[arg(long)]
+        clipboard: bool,
+        /// Request copying accepted text. This build refuses and does not write the clipboard.
+        #[arg(long)]
+        copy_output: bool,
         /// Write the accepted bytes to a new file, or to - for standard output.
         ///
         /// An existing destination is never replaced. The source is modified only
