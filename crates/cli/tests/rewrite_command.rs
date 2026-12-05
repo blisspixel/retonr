@@ -35,6 +35,99 @@ fn rewrite_fails_closed_without_a_qualified_artifact() {
 }
 
 #[test]
+fn rewrite_clipboard_flags_refuse_before_any_file_or_clipboard_access() {
+    let directory = tempdir().expect("temporary directory");
+    let source = directory.path().join("source.txt");
+    let output = directory.path().join("out.txt");
+    let missing = directory.path().join("missing.txt");
+    let data = directory.path().join("missing-data");
+    fs::write(&source, "Hello world\n").expect("write source");
+
+    binary()
+        .args(["--format", "json", "rewrite", "--clipboard"])
+        .assert()
+        .code(3)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("\"command\": \"rewrite\""))
+        .stderr(predicate::str::contains("\"code\": \"policy_refusal\""))
+        .stderr(predicate::str::contains(
+            "\"reason\": \"clipboard_unavailable\"",
+        ));
+
+    binary()
+        .args(["--format", "json", "rewrite", "--copy-output"])
+        .assert()
+        .code(3)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains(
+            "\"reason\": \"clipboard_unavailable\"",
+        ));
+
+    binary()
+        .arg("--data-dir")
+        .arg(&data)
+        .args([
+            "--format",
+            "json",
+            "rewrite",
+            "--clipboard",
+            "--copy-output",
+            "--in-place",
+        ])
+        .arg(&source)
+        .arg("--output")
+        .arg(&output)
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains(
+            "\"reason\": \"clipboard_unavailable\"",
+        ));
+    assert!(
+        !output.exists(),
+        "clipboard refusal must not create --output"
+    );
+    assert!(
+        !data.exists(),
+        "clipboard refusal must not open a repository"
+    );
+    assert!(!directory.path().join("source.txt.retonr-backup").exists());
+    assert_eq!(fs::read(&source).expect("source remains"), b"Hello world\n");
+
+    binary()
+        .args(["--format", "json", "rewrite", "--clipboard"])
+        .arg(&missing)
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains(
+            "\"reason\": \"clipboard_unavailable\"",
+        ));
+
+    binary()
+        .args(["--format", "text", "rewrite", "--copy-output"])
+        .assert()
+        .code(3)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains(
+            "paste and clipboard rewrite are unavailable until wave 10 qualifies a local model",
+        ));
+
+    binary()
+        .args(["--format", "json", "rewrite"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("\"code\": \"invalid_invocation\""));
+
+    binary()
+        .args(["rewrite", "--help"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("--clipboard"))
+        .stdout(predicate::str::contains("--copy-output"))
+        .stdout(predicate::str::contains("does not read the clipboard"))
+        .stdout(predicate::str::contains("does not write the clipboard"));
+}
+
+#[test]
 fn rewrite_refuses_an_existing_destination_before_generation() {
     let directory = tempdir().expect("temporary directory");
     let source = directory.path().join("source.txt");

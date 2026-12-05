@@ -945,7 +945,10 @@ semantics, nor qualification.
   attaches in-process conformance, generates an identity candidate, and runs
   the common gates. It does not start a runtime, pull a model, or use the
   network. Without a selected qualified local artifact it exits 3 as a policy
-  refusal and writes no output. Any other recovered backend still fails closed. A recovered binding
+  refusal and writes no output. `--clipboard` and `--copy-output` also exit 3
+  before any file or clipboard access, with reason `clipboard_unavailable`.
+  The command does not read or write the clipboard. Paste and copy-back stay
+  unavailable until wave 10 qualifies a local model. Any other recovered backend still fails closed. A recovered binding
   is not activation, a lease, or a qualification producer.
 - `check` accepts either document from standard input, read to end of file without
   trimming, and preserves the byte order mark, newline kind, blank lines, surrounding

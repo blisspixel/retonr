@@ -113,7 +113,7 @@ increment the wave number, and it does not qualify a rewrite.
 | Issue | Wave | What stays blocked |
 | --- | --- | --- |
 | #134 | Tracker | The historical table in the issue is not the current assignment. This section is the current order |
-| #135 | 12 | Paste, light pass, and copy wait on wave 10 and on profiles |
+| #135 | 12 | The CLI refuses `--clipboard` and `--copy-output` before any clipboard access. Paste and copy-back still wait on wave 10 and on profiles |
 | #136 | 20 | Bounded PPTX waits on the DOCX contract and is outside 1.0 |
 
 Waves 11 through 20 start only after the waves they depend on. Do not start paste,

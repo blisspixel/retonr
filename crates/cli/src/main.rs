@@ -87,6 +87,8 @@ fn run(cli: Cli) -> Result<ExitCode, (RunFailure, ReportFormat)> {
         Command::Tui(request) => tui::run(&request, cli.format).map_err(|error| (error, format)),
         Command::Rewrite {
             source,
+            clipboard,
+            copy_output,
             output,
             in_place,
             backup,
@@ -100,32 +102,40 @@ fn run(cli: Cli) -> Result<ExitCode, (RunFailure, ReportFormat)> {
             trace,
             recursive,
             output_dir,
-        } => rewrite::run(&rewrite::RewriteRequest {
-            source,
-            output,
-            in_place: check::replace::InPlaceFlags {
-                requested: in_place,
-                backup,
-            },
-            data_directory: cli.data_dir,
-            artifact_id,
-            protected_terms,
-            fail_on_abstain,
-            raw_terminal,
-            confirmed: yes,
-            inspection: check::CheckInspection {
-                diff,
-                dry_run,
-                trace,
-            },
-            directory: rewrite::DirectoryFlags {
-                recursive,
-                output_dir,
-            },
-            format,
-            report: check::HumanReport { verbose, color },
-        })
-        .map_err(|error| (error, format)),
+        } => {
+            if clipboard || copy_output {
+                return Err((RunFailure::rewrite_clipboard_unavailable(), format));
+            }
+            let Some(source) = source else {
+                return Err((RunFailure::usage_for(CommandName::Rewrite), format));
+            };
+            rewrite::run(&rewrite::RewriteRequest {
+                source,
+                output,
+                in_place: check::replace::InPlaceFlags {
+                    requested: in_place,
+                    backup,
+                },
+                data_directory: cli.data_dir,
+                artifact_id,
+                protected_terms,
+                fail_on_abstain,
+                raw_terminal,
+                confirmed: yes,
+                inspection: check::CheckInspection {
+                    diff,
+                    dry_run,
+                    trace,
+                },
+                directory: rewrite::DirectoryFlags {
+                    recursive,
+                    output_dir,
+                },
+                format,
+                report: check::HumanReport { verbose, color },
+            })
+            .map_err(|error| (error, format))
+        }
         Command::Check {
             source,
             candidate,

@@ -305,6 +305,10 @@ These are known and expected. Reporting them again is not useful.
 - **`rewrite` refuses without a selected qualified local artifact.** That refusal
   is exit 3. It does not start a runtime. A retained fake-conformance development
   binding can still exercise the local path when that qualification is selected.
+- **`--clipboard` and `--copy-output` refuse before any clipboard access.** Either
+  flag is exit 3 with reason `clipboard_unavailable`. A source path named with
+  the flag is left unread. `retonr rewrite` without a source or either flag
+  remains a usage error.
 - **Plain text only**, UTF-8, up to 16 MiB. Markdown and DOCX are later phases.
 - **No profiles or style learning.** Deterministic editorial lint is available;
   it reports named patterns and does not identify an author or qualify a model.
