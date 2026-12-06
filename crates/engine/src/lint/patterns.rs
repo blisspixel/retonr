@@ -190,6 +190,8 @@ pub(crate) fn close_variants(text: &str, quotes: &[Range<usize>], findings: &mut
             "the sky is the limit",
             "the best is yet to come",
             "possibilities are endless",
+            "the future is bright",
+            "only time will tell",
         ],
     );
 }
@@ -224,6 +226,8 @@ pub(crate) fn throat_variants(
             "it should be noted that",
             "it is worth noting that",
             "it's worth noting that",
+            "it is worth mentioning that",
+            "it's worth mentioning that",
         ],
     );
 }
@@ -239,7 +243,12 @@ pub(crate) fn canned_variants(
         findings,
         RuleCatalog::CannedTransition,
         "Canned conversational transition",
-        &["that being said", "with that said"],
+        &[
+            "with that being said",
+            "that being said",
+            "with that said",
+            "having said that",
+        ],
     );
 }
 
