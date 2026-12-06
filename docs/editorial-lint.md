@@ -73,6 +73,13 @@ before "landscape", "era", "climate", or "world", and the closed lines
 also matches "plays a critical role", and a comma-led "highlighting the
 importance", "underscoring the importance", or "reflecting a broader".
 ", improving performance" and "is highlighting the importance" stay unmatched.
+A generic close also matches "the future is bright" and "only time will tell".
+The longer corpus sentence keeps its original evidence. A quoted slogan stays
+unmatched. "The sky over the field is bright" and "only the time will tell"
+stay unmatched. A canned transition also matches "having said that" and
+"with that being said". Throat-clearing also matches "it is worth mentioning
+that" and "it's worth mentioning that", including a curly apostrophe.
+"It is worth mentioning the cache size" stays unmatched.
 
 A document under 1,000 words uses an absolute floor: 3 for dashes and emoji,
 2 for stacked tricolons, and 1 for a contrastive reframe. A longer document

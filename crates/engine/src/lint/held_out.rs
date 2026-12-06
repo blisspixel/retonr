@@ -152,6 +152,73 @@ fn development_sentences_keep_one_finding_and_their_original_evidence() {
 }
 
 #[test]
+fn optimistic_closes_transitions_and_mentions_match_closed_phrases() {
+    let matched = [
+        (
+            "The future is bright for the pilot group.",
+            "generic_positive_close",
+            "The future is bright",
+        ),
+        (
+            "Only time will tell whether the cache holds.",
+            "generic_positive_close",
+            "Only time will tell",
+        ),
+        (
+            "Having said that, the checksum still matches.",
+            "canned_transition",
+            "Having said that",
+        ),
+        (
+            "With that being said, the checksum still matches.",
+            "canned_transition",
+            "With that being said",
+        ),
+        (
+            "It is worth mentioning that the cache is optional.",
+            "throat_clearing",
+            "It is worth mentioning that",
+        ),
+        (
+            "It\u{2019}s worth mentioning that the cache is optional.",
+            "throat_clearing",
+            "It\u{2019}s worth mentioning that",
+        ),
+    ];
+    for (text, rule, span) in matched {
+        let findings = lint_text(text);
+        assert_eq!(
+            findings
+                .iter()
+                .map(|finding| (finding.rule_id.as_str(), finding.evidence.as_str()))
+                .collect::<Vec<_>>(),
+            [(rule, span)],
+            "{text}"
+        );
+    }
+    let original = "The possibilities are endless, and the future is bright for everyone involved.";
+    let closes: Vec<_> = lint_text(original)
+        .into_iter()
+        .filter(|finding| finding.rule_id == "generic_positive_close")
+        .map(|finding| finding.evidence)
+        .collect();
+    assert_eq!(
+        closes,
+        ["The possibilities are endless, and the future is bright"]
+    );
+    for text in [
+        "The campaign used the slogan \"The future is bright\" from May through July.",
+        "The sky over the field is bright.",
+        "Only the time will tell the difference.",
+        "The operator mentioned that the cache is optional.",
+        "The person that said the checksum matches was wrong.",
+        "It is worth mentioning the cache size.",
+    ] {
+        assert_eq!(lint_text(text), [], "{text}");
+    }
+}
+
+#[test]
 fn trailing_importance_matches_only_after_a_comma() {
     let matched = [
         (

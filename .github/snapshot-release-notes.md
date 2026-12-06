@@ -58,6 +58,14 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   `underscoring the importance`, or `reflecting a broader` as empty significance.
   `, improving performance` and `is highlighting the importance` stay unmatched.
   Lint still makes no authorship or detector claim.
+- `retonr lint` matches `the future is bright` and `only time will tell` as a
+  generic close. The longer corpus sentence keeps its original evidence. A
+  quoted slogan, `the sky over the field is bright`, and `only the time will
+  tell` stay unmatched. `having said that` and `with that being said` match as
+  canned transitions. `it is worth mentioning that` and `it's worth mentioning
+  that` match as throat-clearing, including a curly apostrophe. `It is worth
+  mentioning the cache size` stays unmatched. Lint still makes no authorship
+  or detector claim.
 - `retonr rewrite --clipboard` and `retonr rewrite --copy-output` exit 3 with
   reason `clipboard_unavailable` before any file or clipboard access. The
   command does not read or write the clipboard. Paste and copy-back stay
