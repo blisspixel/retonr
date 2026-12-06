@@ -190,6 +190,10 @@ stays quiet. `You're absolutely right` and `If you'd like, I can also` match;
 `You are right that` stays quiet. `In the ever-evolving landscape` and
 `in this day and age` match; `the ever-evolving requirements list` stays quiet.
 `, highlighting the importance` matches; `, improving performance` stays quiet.
+`The future is bright` and `only time will tell` match; a quoted slogan and
+`only the time will tell` stay quiet. `Having said that` and
+`it is worth mentioning that` match; `it is worth mentioning the cache size`
+stays quiet.
 Lint matches
 `delves into` and a sentence-final `Let's dive in` or `lets dive in`. It leaves
 `delved into`, `dive into`, and `dive in` followed by another word unmatched.

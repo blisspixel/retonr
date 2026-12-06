@@ -1024,6 +1024,12 @@ semantics, nor qualification.
   stays unmatched. A comma-led "highlighting the importance",
   "underscoring the importance", or "reflecting a broader" is empty
   significance. ", improving performance" stays unmatched.
+  A generic close also matches "the future is bright" and "only time will tell".
+  The longer corpus sentence keeps one finding. A quoted slogan stays unmatched.
+  A canned transition also matches "having said that" and "with that being said".
+  Throat-clearing also matches "it is worth mentioning that" and
+  "it's worth mentioning that". "It is worth mentioning the cache size" stays
+  unmatched.
   Emoji matching is that block list, not the
   Unicode emoji property.
   Folded residue also matches `delves into` and a sentence-final `Let's dive in`
