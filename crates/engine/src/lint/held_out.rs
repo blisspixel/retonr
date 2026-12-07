@@ -152,6 +152,93 @@ fn development_sentences_keep_one_finding_and_their_original_evidence() {
 }
 
 #[test]
+fn attribution_qualifiers_and_circumlocution_match_closed_phrases() {
+    let matched = [
+        (
+            "Several experts agree that the cache is optional.",
+            "vague_attribution",
+            "experts agree that",
+        ),
+        (
+            "It is widely believed that the cache is optional.",
+            "vague_attribution",
+            "It is widely believed that",
+        ),
+        (
+            "Each and every replica was checked.",
+            "redundant_qualifier",
+            "Each and every",
+        ),
+        (
+            "First and foremost, the checksum matches.",
+            "redundant_qualifier",
+            "First and foremost",
+        ),
+        (
+            "This release will unlock the power of caching.",
+            "promotional_puffery",
+            "unlock the power of",
+        ),
+        (
+            "Needless to say, the checksum matches.",
+            "throat_clearing",
+            "Needless to say",
+        ),
+        (
+            "It goes without saying that the cache is optional.",
+            "throat_clearing",
+            "It goes without saying",
+        ),
+        (
+            "We paused hiring for all intents and purposes after demand fell.",
+            "circumlocution_padding",
+            "for all intents and purposes",
+        ),
+    ];
+    for (text, rule, span) in matched {
+        let findings = lint_text(text);
+        assert_eq!(
+            findings
+                .iter()
+                .map(|finding| (finding.rule_id.as_str(), finding.evidence.as_str()))
+                .collect::<Vec<_>>(),
+            [(rule, span)],
+            "{text}"
+        );
+    }
+    let capital = lint_text("Experts agree that the cache is optional.");
+    assert_eq!(
+        capital
+            .iter()
+            .map(|finding| (finding.rule_id.as_str(), finding.evidence.as_str()))
+            .collect::<Vec<_>>(),
+        [("vague_attribution", "Experts agree")]
+    );
+    let journey = "Let's embark on this journey together and unlock the power of better writing.";
+    let journey_findings = lint_text(journey);
+    assert!(journey_findings.iter().any(|finding| {
+        finding.rule_id == "performative_collaboration"
+            && finding.evidence == "Let's embark on this journey together and unlock the power"
+    }));
+    assert!(journey_findings.iter().any(|finding| {
+        finding.rule_id == "promotional_puffery" && finding.evidence == "unlock the power of"
+    }));
+    for text in [
+        "The experts agree on the date.",
+        "It is widely believed by the on-call team.",
+        "Each cache is local.",
+        "The first result is the foremost concern.",
+        "Unlock the power supply before the test.",
+        "The needless copy was removed.",
+        "The packet goes without a header.",
+        "The clause is for all users and purposes of the audit.",
+        "The slide claimed \"experts agree that the cache is optional.\"",
+    ] {
+        assert_eq!(lint_text(text), [], "{text}");
+    }
+}
+
+#[test]
 fn optimistic_closes_transitions_and_mentions_match_closed_phrases() {
     let matched = [
         (

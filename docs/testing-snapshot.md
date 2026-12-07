@@ -193,7 +193,9 @@ stays quiet. `You're absolutely right` and `If you'd like, I can also` match;
 `The future is bright` and `only time will tell` match; a quoted slogan and
 `only the time will tell` stay quiet. `Having said that` and
 `it is worth mentioning that` match; `it is worth mentioning the cache size`
-stays quiet.
+stays quiet. `unlock the power of`, `experts agree that`, `each and every`,
+`needless to say`, and `for all intents and purposes` match. `Unlock the
+power supply`, `the experts agree on the date`, and `in order to` stay quiet.
 Lint matches
 `delves into` and a sentence-final `Let's dive in` or `lets dive in`. It leaves
 `delved into`, `dive into`, and `dive in` followed by another word unmatched.

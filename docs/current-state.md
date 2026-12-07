@@ -1029,7 +1029,12 @@ semantics, nor qualification.
   A canned transition also matches "having said that" and "with that being said".
   Throat-clearing also matches "it is worth mentioning that" and
   "it's worth mentioning that". "It is worth mentioning the cache size" stays
-  unmatched.
+  unmatched. Puffery also matches "unlock the power of". Vague attribution
+  also matches "experts agree that" and "it is widely believed that".
+  Redundant qualifiers also match "each and every" and "first and foremost".
+  Throat-clearing also matches "needless to say" and "it goes without saying".
+  Circumlocution also matches "for all intents and purposes". "In the event
+  that" and "in order to" stay unmatched.
   Emoji matching is that block list, not the
   Unicode emoji property.
   Folded residue also matches `delves into` and a sentence-final `Let's dive in`

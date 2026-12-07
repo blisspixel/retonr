@@ -29,13 +29,14 @@ const COPULA_OPENERS: [&str; 8] = [
 const COPULA_ARTICLES: [&str; 3] = ["a ", "an ", "the "];
 const QUESTION_OPENERS: [&str; 3] = ["the result?", "the answer?", "the upshot?"];
 const QUESTION_BUZZWORDS: [&str; 4] = ["seamless", "robust", "intuitive", "effortless"];
-const PUFFERY: [&str; 6] = [
+const PUFFERY: [&str; 7] = [
     "truly groundbreaking",
     "truly unparalleled",
     "incredibly groundbreaking",
     "incredibly unparalleled",
     "extremely groundbreaking",
     "extremely unparalleled",
+    "unlock the power of",
 ];
 
 pub(crate) fn scene_variants(text: &str, quotes: &[Range<usize>], findings: &mut FindingCollector) {
@@ -228,6 +229,8 @@ pub(crate) fn throat_variants(
             "it's worth noting that",
             "it is worth mentioning that",
             "it's worth mentioning that",
+            "needless to say",
+            "it goes without saying",
         ],
     );
 }
@@ -263,7 +266,13 @@ pub(crate) fn attribution_variants(
         findings,
         RuleCatalog::VagueAttribution,
         "Vague or unreferenced attribution formula",
-        &["research shows", "studies show", "many believe"],
+        &[
+            "research shows",
+            "studies show",
+            "many believe",
+            "experts agree that",
+            "it is widely believed that",
+        ],
     );
 }
 
@@ -285,6 +294,8 @@ pub(crate) fn qualifier_variants(
             "unexpected surprise",
             "added bonus",
             "basic fundamentals",
+            "each and every",
+            "first and foremost",
         ],
     );
 }
