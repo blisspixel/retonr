@@ -94,6 +94,7 @@ const CIRCUMLOCUTION: &[Phrase] = &[
     phrase("owing to the fact that"),
     phrase("at this point in time"),
     phrase("at this moment in time"),
+    phrase("for all intents and purposes"),
 ];
 
 const HEDGE_STACK: &[Phrase] = &[

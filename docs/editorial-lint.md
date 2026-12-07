@@ -80,6 +80,14 @@ stay unmatched. A canned transition also matches "having said that" and
 "with that being said". Throat-clearing also matches "it is worth mentioning
 that" and "it's worth mentioning that", including a curly apostrophe.
 "It is worth mentioning the cache size" stays unmatched.
+Puffery also matches "unlock the power of". The journey sentence keeps its
+original collaboration evidence and also reports that shorter phrase.
+"Unlock the power supply" stays unmatched. Vague attribution also matches
+"experts agree that" and "it is widely believed that". "The experts agree
+on the date" stays unmatched. Redundant qualifiers also match "each and
+every" and "first and foremost". Throat-clearing also matches "needless to
+say" and "it goes without saying". Circumlocution also matches "for all
+intents and purposes". "In the event that" and "in order to" stay unmatched.
 
 A document under 1,000 words uses an absolute floor: 3 for dashes and emoji,
 2 for stacked tricolons, and 1 for a contrastive reframe. A longer document

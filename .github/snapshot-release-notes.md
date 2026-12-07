@@ -66,6 +66,15 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   that` match as throat-clearing, including a curly apostrophe. `It is worth
   mentioning the cache size` stays unmatched. Lint still makes no authorship
   or detector claim.
+- `retonr lint` matches `unlock the power of` as puffery. The journey sentence
+  keeps its original collaboration evidence and also reports that shorter
+  phrase. `Unlock the power supply` stays unmatched. `experts agree that` and
+  `it is widely believed that` match as vague attribution. `The experts agree
+  on the date` stays unmatched. `each and every` and `first and foremost`
+  match as redundant qualifiers. `needless to say` and `it goes without
+  saying` match as throat-clearing. `for all intents and purposes` matches as
+  circumlocution. `in the event that` and `in order to` stay unmatched. Lint
+  still makes no authorship or detector claim.
 - `retonr rewrite --clipboard` and `retonr rewrite --copy-output` exit 3 with
   reason `clipboard_unavailable` before any file or clipboard access. The
   command does not read or write the clipboard. Paste and copy-back stay
