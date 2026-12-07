@@ -75,6 +75,12 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   saying` match as throat-clearing. `for all intents and purposes` matches as
   circumlocution. `in the event that` and `in order to` stay unmatched. Lint
   still makes no authorship or detector claim.
+- `retonr lint` matches `be that as it may` as a canned transition and
+  `it bears mentioning that` as throat-clearing. `in spite of the fact that`
+  and `until such time as` match as circumlocution. `Be that as it was`,
+  `it bears mentioning the cache size`, `in spite of the delay`, `until such
+  time`, and a quoted `until such time as` stay unmatched. Lint still makes
+  no authorship or detector claim.
 - `retonr rewrite --clipboard` and `retonr rewrite --copy-output` exit 3 with
   reason `clipboard_unavailable` before any file or clipboard access. The
   command does not read or write the clipboard. Paste and copy-back stay

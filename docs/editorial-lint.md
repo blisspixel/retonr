@@ -88,6 +88,11 @@ on the date" stays unmatched. Redundant qualifiers also match "each and
 every" and "first and foremost". Throat-clearing also matches "needless to
 say" and "it goes without saying". Circumlocution also matches "for all
 intents and purposes". "In the event that" and "in order to" stay unmatched.
+A canned transition also matches "be that as it may". Throat-clearing also
+matches "it bears mentioning that". Circumlocution also matches "in spite of
+the fact that" and "until such time as". "Be that as it was", "it bears
+mentioning the cache size", "in spite of the delay", and "until such time"
+stay unmatched. A quoted "until such time as" stays unmatched.
 
 A document under 1,000 words uses an absolute floor: 3 for dashes and emoji,
 2 for stacked tricolons, and 1 for a contrastive reframe. A longer document

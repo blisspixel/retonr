@@ -231,6 +231,7 @@ pub(crate) fn throat_variants(
             "it's worth mentioning that",
             "needless to say",
             "it goes without saying",
+            "it bears mentioning that",
         ],
     );
 }
@@ -251,6 +252,7 @@ pub(crate) fn canned_variants(
             "that being said",
             "with that said",
             "having said that",
+            "be that as it may",
         ],
     );
 }
@@ -498,11 +500,7 @@ fn next_word_end(text: &str, from: usize) -> Option<usize> {
             return None;
         }
     }
-    if (2..=12).contains(&length) {
-        Some(start + length)
-    } else {
-        None
-    }
+    (2..=12).contains(&length).then_some(start + length)
 }
 
 fn short_token(text: &str, start: usize) -> Option<usize> {

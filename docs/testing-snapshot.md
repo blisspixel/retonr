@@ -196,6 +196,9 @@ stays quiet. `You're absolutely right` and `If you'd like, I can also` match;
 stays quiet. `unlock the power of`, `experts agree that`, `each and every`,
 `needless to say`, and `for all intents and purposes` match. `Unlock the
 power supply`, `the experts agree on the date`, and `in order to` stay quiet.
+`Be that as it may`, `it bears mentioning that`, `in spite of the fact that`,
+and `until such time as` match. `Be that as it was`, `it bears mentioning the
+cache size`, `in spite of the delay`, and `until such time` stay quiet.
 Lint matches
 `delves into` and a sentence-final `Let's dive in` or `lets dive in`. It leaves
 `delved into`, `dive into`, and `dive in` followed by another word unmatched.
