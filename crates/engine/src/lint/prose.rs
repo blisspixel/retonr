@@ -95,6 +95,8 @@ const CIRCUMLOCUTION: &[Phrase] = &[
     phrase("at this point in time"),
     phrase("at this moment in time"),
     phrase("for all intents and purposes"),
+    phrase("in spite of the fact that"),
+    phrase("until such time as"),
 ];
 
 const HEDGE_STACK: &[Phrase] = &[
@@ -358,4 +360,49 @@ fn sentence_start(text: &str, index: usize) -> bool {
         return matches!(character, '.' | '!' | '?');
     }
     true
+}
+
+#[cfg(test)]
+mod later_phrases {
+    use super::super::lint_text;
+
+    #[test]
+    fn later_closed_phrases_match_and_near_misses_stay_quiet() {
+        for (text, rule, span) in [
+            (
+                "Be that as it may, stop.",
+                "canned_transition",
+                "Be that as it may",
+            ),
+            (
+                "It bears mentioning that it works.",
+                "throat_clearing",
+                "It bears mentioning that",
+            ),
+            (
+                "Paused in spite of the fact that demand fell.",
+                "circumlocution_padding",
+                "in spite of the fact that",
+            ),
+            (
+                "Paused until such time as demand returns.",
+                "circumlocution_padding",
+                "until such time as",
+            ),
+        ] {
+            let found = lint_text(text);
+            assert_eq!(found.len(), 1, "{text}");
+            assert_eq!(found[0].rule_id, rule, "{text}");
+            assert_eq!(found[0].evidence, span, "{text}");
+        }
+        for text in [
+            "Be that as it was, stop.",
+            "It bears mentioning the cache size.",
+            "Paused in spite of the delay.",
+            "Wait until such time.",
+            "Note: \"until such time as demand returns.\"",
+        ] {
+            assert_eq!(lint_text(text), [], "{text}");
+        }
+    }
 }
