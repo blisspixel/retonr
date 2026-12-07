@@ -97,6 +97,8 @@ const CIRCUMLOCUTION: &[Phrase] = &[
     phrase("for all intents and purposes"),
     phrase("in spite of the fact that"),
     phrase("until such time as"),
+    phrase("in light of the fact that"),
+    phrase("at the present time"),
 ];
 
 const HEDGE_STACK: &[Phrase] = &[
@@ -389,6 +391,16 @@ mod later_phrases {
                 "circumlocution_padding",
                 "until such time as",
             ),
+            (
+                "Paused in light of the fact that demand fell.",
+                "circumlocution_padding",
+                "in light of the fact that",
+            ),
+            (
+                "The cache is optional at the present time.",
+                "circumlocution_padding",
+                "at the present time",
+            ),
         ] {
             let found = lint_text(text);
             assert_eq!(found.len(), 1, "{text}");
@@ -401,6 +413,9 @@ mod later_phrases {
             "Paused in spite of the delay.",
             "Wait until such time.",
             "Note: \"until such time as demand returns.\"",
+            "Paused in light of the delay.",
+            "At the present, the checksum matches.",
+            "Note: \"in light of the fact that demand fell.\"",
         ] {
             assert_eq!(lint_text(text), [], "{text}");
         }

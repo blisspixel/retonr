@@ -81,6 +81,10 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   `it bears mentioning the cache size`, `in spite of the delay`, `until such
   time`, and a quoted `until such time as` stay unmatched. Lint still makes
   no authorship or detector claim.
+- `retonr lint` matches `in light of the fact that` and `at the present time`
+  as circumlocution. `in light of the delay`, `at the present`, and a quoted
+  `in light of the fact that` stay unmatched. Lint still makes no authorship
+  or detector claim.
 - `retonr rewrite --clipboard` and `retonr rewrite --copy-output` exit 3 with
   reason `clipboard_unavailable` before any file or clipboard access. The
   command does not read or write the clipboard. Paste and copy-back stay

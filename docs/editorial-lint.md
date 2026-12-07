@@ -93,6 +93,9 @@ matches "it bears mentioning that". Circumlocution also matches "in spite of
 the fact that" and "until such time as". "Be that as it was", "it bears
 mentioning the cache size", "in spite of the delay", and "until such time"
 stay unmatched. A quoted "until such time as" stays unmatched.
+Circumlocution also matches "in light of the fact that" and "at the present
+time". "In light of the delay" and "at the present" stay unmatched. A quoted
+"in light of the fact that" stays unmatched.
 
 A document under 1,000 words uses an absolute floor: 3 for dashes and emoji,
 2 for stacked tricolons, and 1 for a contrastive reframe. A longer document
