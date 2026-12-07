@@ -1040,6 +1040,8 @@ semantics, nor qualification.
   the fact that" and "until such time as". "Be that as it was", "it bears
   mentioning the cache size", "in spite of the delay", and "until such time"
   stay unmatched.
+  Circumlocution also matches "in light of the fact that" and "at the present
+  time". "In light of the delay" and "at the present" stay unmatched.
   Emoji matching is that block list, not the
   Unicode emoji property.
   Folded residue also matches `delves into` and a sentence-final `Let's dive in`
