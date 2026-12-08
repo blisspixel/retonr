@@ -42,7 +42,11 @@ mod unsupported {
     pub(crate) fn is_indirect(metadata: &Metadata) -> bool {
         metadata.file_type().is_symlink()
     }
-    pub(crate) fn path_state(path: &Path, _metadata: &Metadata) -> io::Result<FileState> {
+    pub(crate) fn path_state(
+        path: &Path,
+        _metadata: &Metadata,
+        _direct: bool,
+    ) -> io::Result<FileState> {
         super::super::file_state(&File::open(path)?)
     }
 }

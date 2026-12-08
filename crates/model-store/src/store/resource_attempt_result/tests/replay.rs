@@ -81,23 +81,10 @@ fn stored_results_grant_no_authority_and_leave_repeatability_unchanged() {
         "generation_qualification_records",
         "generation_qualification_invalidations",
         "generation_qualification_selections",
-    ] {
-        assert_eq!(support::count(&session.store, table), 0, "{table}");
-    }
-    for table in [
         "generation_activation_decisions",
         "active_generation_bindings",
     ] {
-        let present: i64 = session
-            .store
-            .connection()
-            .query_row(
-                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
-                [table],
-                |row| row.get(0),
-            )
-            .expect("schema lookup");
-        assert_eq!(present, 0, "{table}");
+        assert_eq!(support::count(&session.store, table), 0, "{table}");
     }
     assert_repeatability_stays_closed(&session);
     assert!(observation_counts_stay_in_json(&session));

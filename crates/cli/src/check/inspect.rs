@@ -84,6 +84,12 @@ pub(crate) fn write_trace(
 /// `write_trace` still creates the file exclusively because another process
 /// can claim the path after this preflight check.
 pub(crate) fn require_new_trace_path(path: &Path, command: CommandName) -> Result<(), RunFailure> {
+    if super::is_standard_stream(path) {
+        return Err(RunFailure::usage_with(
+            command,
+            "a trace path must be a new file",
+        ));
+    }
     super::replace::require_new_file_path(path, command)
 }
 
@@ -106,7 +112,7 @@ fn write_new_file(path: &Path, bytes: &[u8], command: CommandName) -> Result<(),
         .open(path)
         .map_err(|error| {
             if error.kind() == io::ErrorKind::AlreadyExists {
-                RunFailure::output_exists_for(command)
+                RunFailure::output_exists_at(command, path)
             } else {
                 RunFailure::operational(command)
             }
@@ -234,7 +240,34 @@ fn split_display_lines(bytes: &[u8]) -> Vec<&str> {
     if text.is_empty() {
         return Vec::new();
     }
-    text.split('\n').collect()
+    let mut lines = Vec::new();
+    let bytes = text.as_bytes();
+    let mut start = 0_usize;
+    let mut index = 0_usize;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'\n' => {
+                lines.push(&text[start..index]);
+                index += 1;
+                start = index;
+            }
+            b'\r' => {
+                if bytes.get(index + 1) == Some(&b'\n') {
+                    lines.push(&text[start..=index]);
+                    index += 2;
+                } else {
+                    lines.push(&text[start..index]);
+                    index += 1;
+                }
+                start = index;
+            }
+            _ => {
+                index += 1;
+            }
+        }
+    }
+    lines.push(&text[start..]);
+    lines
 }
 
 #[cfg(test)]
@@ -285,6 +318,7 @@ mod tests {
                 crate::contract::ErrorCode::OutputExists,
                 false,
             )
+            .with_diagnostic(&existing.to_string_lossy())
         );
 
         #[cfg(unix)]
@@ -303,6 +337,7 @@ mod tests {
                     crate::contract::ErrorCode::OutputExists,
                     false,
                 )
+                .with_diagnostic(&dangling.to_string_lossy())
             );
         }
     }
@@ -319,6 +354,20 @@ mod tests {
                 crate::contract::ErrorCategory::Operational,
                 crate::contract::ErrorCode::OperationalFailure,
                 true,
+            )
+        );
+    }
+
+    #[test]
+    fn trace_preflight_rejects_standard_stream_dash() {
+        let failure = require_new_trace_path(Path::new("-"), CommandName::Check)
+            .expect_err("standard stream dash must not become a literal file");
+        assert_eq!(
+            failure.body,
+            crate::contract::ErrorBody::new(
+                crate::contract::ErrorCategory::Usage,
+                crate::contract::ErrorCode::InvalidInvocation,
+                false,
             )
         );
     }

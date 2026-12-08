@@ -232,11 +232,17 @@ pub(super) fn apply_bounded_rules(
     collect_rules(text, maximum, None).finish()
 }
 
+pub(super) fn apply_capped_rules(text: &str, maximum: usize) -> Vec<EditorialFinding> {
+    collect_rules(text, maximum, None).into_findings()
+}
+
 fn collect_rules(text: &str, maximum: usize, excluded: Option<RuleCatalog>) -> FindingCollector {
     let quotes = quoted_spans(text);
     let mut findings = FindingCollector::new(text, maximum);
     collect_slop(text, &quotes, &mut findings, excluded);
-    collect_style(text, &quotes, &mut findings, excluded);
+    if !findings.exceeded() {
+        collect_style(text, &quotes, &mut findings, excluded);
+    }
     findings
 }
 
@@ -357,6 +363,32 @@ pub(crate) fn quoted_spans(text: &str) -> Vec<Range<usize>> {
 pub(crate) fn is_inside_quotes(start: usize, end: usize, quotes: &[Range<usize>]) -> bool {
     let index = quotes.partition_point(|span| span.start <= start);
     index > 0 && end <= quotes[index - 1].end
+}
+
+pub(crate) fn add_exact_matches(
+    text: &str,
+    quotes: &[Range<usize>],
+    findings: &mut FindingCollector,
+    rule: RuleCatalog,
+    pattern: &str,
+    message: &str,
+) {
+    for (occurrence, (pos, _)) in text.match_indices(pattern).enumerate() {
+        if findings.exceeded() {
+            return;
+        }
+        if !is_inside_quotes(pos, pos + pattern.len(), quotes) {
+            push_finding(
+                findings,
+                text,
+                rule,
+                pattern,
+                pos,
+                u16::try_from(occurrence).unwrap_or(u16::MAX),
+                message,
+            );
+        }
+    }
 }
 
 pub(crate) fn add_finding(

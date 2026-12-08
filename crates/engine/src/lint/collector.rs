@@ -104,11 +104,26 @@ struct LineIndex {
 
 impl LineIndex {
     fn new(text: &str) -> Self {
-        let mut starts = Vec::new();
-        starts.push(0);
-        for (offset, byte) in text.bytes().enumerate() {
-            if byte == b'\n' {
-                starts.push(offset.saturating_add(1));
+        let mut starts = vec![0];
+        let bytes = text.as_bytes();
+        let mut offset = 0;
+        while offset < bytes.len() {
+            match bytes[offset] {
+                b'\n' => {
+                    offset = offset.saturating_add(1);
+                    starts.push(offset);
+                }
+                b'\r' => {
+                    if bytes.get(offset + 1) == Some(&b'\n') {
+                        offset = offset.saturating_add(2);
+                    } else {
+                        offset = offset.saturating_add(1);
+                    }
+                    starts.push(offset);
+                }
+                _ => {
+                    offset = offset.saturating_add(1);
+                }
             }
         }
         Self { starts }

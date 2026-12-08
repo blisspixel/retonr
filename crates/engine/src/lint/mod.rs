@@ -5,6 +5,7 @@ use rewrite_types::{EditorialComparison, EditorialFinding};
 mod collector;
 mod conclusion;
 mod density;
+mod descriptions;
 #[cfg(test)]
 mod held_out;
 mod impression;
@@ -36,6 +37,10 @@ pub fn lint_text_bounded(
     maximum: usize,
 ) -> Result<Vec<EditorialFinding>, FindingLimitExceeded> {
     rules::apply_bounded_rules(text, maximum)
+}
+
+pub(crate) fn lint_text_capped(text: &str, maximum: usize) -> Vec<EditorialFinding> {
+    rules::apply_capped_rules(text, maximum)
 }
 
 /// Lints text against the comprehensive editorial rule catalog.

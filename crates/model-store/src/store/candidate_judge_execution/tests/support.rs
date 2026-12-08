@@ -25,37 +25,37 @@ use crate::store::generation_system_foundation::GenerationSystemFoundationV1Inpu
 #[path = "support/receipts.rs"]
 mod receipts;
 
-pub(super) struct Cohort {
-    pub(super) fixture: Fixture,
-    pub(super) judge: GenerationSystemRecordV1,
-    pub(super) receipt_a: CandidateGenerationReceiptSetV1,
-    pub(super) receipt_b: CandidateGenerationReceiptSetV1,
-    pub(super) case_material: Digest,
-    pub(super) suite_pair: Digest,
-    pub(super) reports: CandidateDeterministicReportRelationshipV1,
-    pub(super) deterministic: CandidateDeterministicEvaluationRecordV1,
-    pub(super) plan_input: CandidateJudgePlanV1Input,
-    pub(super) plan: CandidateJudgePlanV1,
-    pub(super) schedule: CandidateJudgeScheduleV1,
-    pub(super) request_ids: Vec<StructuredCompletionRequestBindingId>,
-    pub(super) response_ids: Vec<OllamaRetainedSessionResponseId>,
-    pub(super) clauses: Vec<String>,
-    pub(super) requests: CandidateJudgeRequestAggregateV1,
-    pub(super) responses: CandidateJudgeResponseAggregateV1,
-    pub(super) observations: CandidateJudgeObservationBatchV1,
-    pub(super) receipt_input: ManagedLocalJudgeReceiptRecordV1Input,
-    pub(super) receipt: ManagedLocalJudgeReceiptRecordV1,
-    pub(super) triage: Vec<u8>,
-    pub(super) join: CandidateJudgeJoinRecordV1,
+pub(crate) struct Cohort {
+    pub(crate) fixture: Fixture,
+    pub(crate) judge: GenerationSystemRecordV1,
+    pub(crate) receipt_a: CandidateGenerationReceiptSetV1,
+    pub(crate) receipt_b: CandidateGenerationReceiptSetV1,
+    pub(crate) case_material: Digest,
+    pub(crate) suite_pair: Digest,
+    pub(crate) reports: CandidateDeterministicReportRelationshipV1,
+    pub(crate) deterministic: CandidateDeterministicEvaluationRecordV1,
+    pub(crate) plan_input: CandidateJudgePlanV1Input,
+    pub(crate) plan: CandidateJudgePlanV1,
+    pub(crate) schedule: CandidateJudgeScheduleV1,
+    pub(crate) request_ids: Vec<StructuredCompletionRequestBindingId>,
+    pub(crate) response_ids: Vec<OllamaRetainedSessionResponseId>,
+    pub(crate) clauses: Vec<String>,
+    pub(crate) requests: CandidateJudgeRequestAggregateV1,
+    pub(crate) responses: CandidateJudgeResponseAggregateV1,
+    pub(crate) observations: CandidateJudgeObservationBatchV1,
+    pub(crate) receipt_input: ManagedLocalJudgeReceiptRecordV1Input,
+    pub(crate) receipt: ManagedLocalJudgeReceiptRecordV1,
+    pub(crate) triage: Vec<u8>,
+    pub(crate) join: CandidateJudgeJoinRecordV1,
 }
 
-pub(super) struct Session {
+pub(crate) struct Session {
     pub(super) _directory: tempfile::TempDir,
-    pub(super) store: ArtifactStateStore,
-    pub(super) cohort: Cohort,
+    pub(crate) store: ArtifactStateStore,
+    pub(crate) cohort: Cohort,
 }
 
-pub(super) fn session(seed: u64) -> Session {
+pub(crate) fn session(seed: u64) -> Session {
     let directory = tempfile::tempdir().expect("temp directory");
     let mut store =
         ArtifactStateStore::open(&directory.path().join("state.db")).expect("open store");

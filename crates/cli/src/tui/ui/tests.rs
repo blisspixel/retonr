@@ -35,6 +35,7 @@ fn hostile_text_cannot_reach_terminal_cells_and_all_three_panes_render() {
             findings: vec!["finding\u{7}".into()],
             status: "ready\u{1b}]52;secret".into(),
             highlight_line: None,
+            candidate_highlight_line: None,
             directory: None,
         }),
     );
@@ -185,6 +186,7 @@ fn wrapped_panes_keep_whole_words_at_sixty_and_one_hundred_columns() {
             findings: vec![sentence.into()],
             status: "accepted".into(),
             highlight_line: Some(1),
+            candidate_highlight_line: Some(1),
             directory: None,
         }),
     );

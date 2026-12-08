@@ -191,7 +191,10 @@ impl RetainedInput {
         }
         .map_err(|_| changed())?;
         require_regular(&metadata, self.policy).map_err(|_| changed())?;
-        if platform::path_state(&self.path, &metadata).map_err(|_| changed())? != self.initial {
+        if platform::path_state(&self.path, &metadata, self.policy == LinkPolicy::Direct)
+            .map_err(|_| changed())?
+            != self.initial
+        {
             return Err(changed());
         }
         Ok(())
@@ -225,7 +228,7 @@ impl RetainedParent {
         }
         let opened = self.file.metadata()?;
         if platform::file_identity(&self.file, &opened)? != self.identity
-            || platform::path_state(&self.path, &metadata)?.identity != self.identity
+            || platform::path_state(&self.path, &metadata, true)?.identity != self.identity
         {
             return Err(changed());
         }

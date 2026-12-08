@@ -36,10 +36,10 @@ pub(super) fn check_prose_rules(
         }
         emit_family(text, quotes, findings, family);
     }
-    if excluded != Some(RuleCatalog::BulletLabelTautology) {
+    if excluded != Some(RuleCatalog::BulletLabelTautology) && !findings.exceeded() {
         emit_bullet_tautology(text, quotes, findings);
     }
-    if excluded != Some(RuleCatalog::EmptySignificance) {
+    if excluded != Some(RuleCatalog::EmptySignificance) && !findings.exceeded() {
         emit_trailing_importance(text, quotes, findings);
     }
 }
@@ -170,7 +170,19 @@ fn emit_family(
     findings: &mut FindingCollector,
     family: &Family,
 ) {
-    let hits = collect_matches(text, quotes, family.patterns);
+    if findings.exceeded() {
+        return;
+    }
+    let Some(hits) = collect_matches(
+        text,
+        quotes,
+        family.patterns,
+        family.minimum,
+        findings.remaining(),
+    ) else {
+        findings.refuse();
+        return;
+    };
     if hits.len() < family.minimum {
         return;
     }
@@ -199,7 +211,9 @@ fn collect_matches(
     text: &str,
     quotes: &[Range<usize>],
     patterns: &[Phrase],
-) -> Vec<(usize, usize)> {
+    minimum: usize,
+    remaining: usize,
+) -> Option<Vec<(usize, usize)>> {
     let mut hits = Vec::new();
     let mut index = 0;
     while index < text.len() {
@@ -208,12 +222,15 @@ fn collect_matches(
             && !is_inside_quotes(index, end, quotes)
         {
             hits.push((index, end));
+            if hits.len() >= minimum && hits.len() > remaining {
+                return None;
+            }
             index = end;
             continue;
         }
         index += next_char_len(text, index);
     }
-    hits
+    Some(hits)
 }
 
 fn match_at(text: &str, index: usize, patterns: &[Phrase]) -> Option<usize> {
@@ -238,7 +255,7 @@ const TRAILING_IMPORTANCE: &[&str] = &[
 fn emit_trailing_importance(text: &str, quotes: &[Range<usize>], findings: &mut FindingCollector) {
     let mut ordinals = ExactOrdinals::new();
     let mut index = 0;
-    while index < text.len() {
+    while index < text.len() && !findings.exceeded() {
         let Some(end) = trailing_importance_at(text, index) else {
             index += next_char_len(text, index);
             continue;
@@ -262,6 +279,9 @@ fn emit_trailing_importance(text: &str, quotes: &[Range<usize>], findings: &mut 
                 occurrence,
                 "Empty claim of historic significance",
             );
+            if findings.exceeded() {
+                return;
+            }
         }
         index = end;
     }
@@ -283,7 +303,7 @@ fn trailing_importance_at(text: &str, index: usize) -> Option<usize> {
 fn emit_bullet_tautology(text: &str, quotes: &[Range<usize>], findings: &mut FindingCollector) {
     let mut ordinals = ExactOrdinals::new();
     let mut index = 0;
-    while index < text.len() {
+    while index < text.len() && !findings.exceeded() {
         if let Some(end) = bullet_tautology_at(text, index) {
             let evidence = &text[index..end];
             let occurrence = ordinals.note(evidence, index);

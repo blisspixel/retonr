@@ -262,6 +262,23 @@ impl RunFailure {
         }
     }
 
+    /// Refuses to replace an existing destination file, naming the path safely.
+    pub fn output_exists_at(command: CommandName, path: &Path) -> Self {
+        let mut failure = Self::output_exists_for(command);
+        failure.body = failure.body.with_diagnostic(&path.to_string_lossy());
+        failure
+    }
+
+    /// Returns a usage error with a specific static explanation.
+    pub fn usage_with(command: CommandName, message: &'static str) -> Self {
+        Self {
+            command,
+            body: ErrorBody::new(ErrorCategory::Usage, ErrorCode::InvalidInvocation, false),
+            exit_code: ExitCode::from(crate::contract::EXIT_USAGE),
+            message,
+        }
+    }
+
     pub fn from_model(error: crate::model::ModelFailure) -> Self {
         Self {
             command: error.command,

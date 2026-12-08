@@ -218,10 +218,35 @@ pub(super) fn surface_edit_cost(source: &str, candidate: &str) -> u64 {
 
 fn count_lines(text: &str) -> usize {
     if text.is_empty() {
-        0
-    } else {
-        text.matches('\n').count() + 1
+        return 0;
     }
+    let bytes = text.as_bytes();
+    let mut lines = 1_usize;
+    let mut index = 0_usize;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'\n' => {
+                index += 1;
+                if index < bytes.len() {
+                    lines += 1;
+                }
+            }
+            b'\r' => {
+                if bytes.get(index + 1) == Some(&b'\n') {
+                    index += 2;
+                } else {
+                    index += 1;
+                }
+                if index < bytes.len() {
+                    lines += 1;
+                }
+            }
+            _ => {
+                index += 1;
+            }
+        }
+    }
+    lines
 }
 
 pub(super) fn validate_layout_constraints(

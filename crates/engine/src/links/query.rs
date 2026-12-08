@@ -8,6 +8,48 @@ use rewrite_types::TextPoint;
 use super::rules::{self, LinkRule};
 use super::{LinkCleanGroup, LinkCleanScope, LinkParameter};
 
+pub(super) struct LineIndex {
+    starts: Vec<usize>,
+}
+
+impl LineIndex {
+    pub(super) fn new(text: &str) -> Self {
+        let mut starts = vec![0];
+        let bytes = text.as_bytes();
+        let mut index = 0;
+        while index < bytes.len() {
+            match bytes[index] {
+                b'\n' => {
+                    index += 1;
+                    starts.push(index);
+                }
+                b'\r' => {
+                    if bytes.get(index + 1) == Some(&b'\n') {
+                        index += 2;
+                    } else {
+                        index += 1;
+                    }
+                    starts.push(index);
+                }
+                _ => {
+                    index += 1;
+                }
+            }
+        }
+        Self { starts }
+    }
+
+    pub(super) fn point(&self, byte_index: usize) -> Option<TextPoint> {
+        let position = self.starts.partition_point(|&start| start <= byte_index);
+        let line_index = position.checked_sub(1)?;
+        let line_start = *self.starts.get(line_index)?;
+        let column_offset = byte_index.checked_sub(line_start)?;
+        let line = u32::try_from(line_index).ok()?.checked_add(1)?;
+        let column = u32::try_from(column_offset).ok()?.checked_add(1)?;
+        Some(TextPoint { line, column })
+    }
+}
+
 pub(super) struct UrlEdit {
     pub replacement: String,
     pub removals: Vec<LinkParameter>,
@@ -15,7 +57,7 @@ pub(super) struct UrlEdit {
 }
 
 pub(super) fn edit_url(
-    document: &str,
+    lines: &LineIndex,
     url_start: usize,
     url: &str,
     groups: &[LinkCleanGroup],
@@ -32,7 +74,7 @@ pub(super) fn edit_url(
     };
     let pairs = segments(query);
     let keys = pair_keys(query, &pairs);
-    let removals = removable_pairs(document, url_start, parts.query_at, query, &pairs, groups);
+    let removals = removable_pairs(lines, url_start, parts.query_at, query, &pairs, groups);
     if removals.is_empty() {
         return keep(url);
     }
@@ -52,7 +94,11 @@ pub(super) fn edit_url(
     }
 }
 
-pub(super) fn listed_parameters(document: &str, url_start: usize, url: &str) -> Vec<LinkParameter> {
+pub(super) fn listed_parameters(
+    lines: &LineIndex,
+    url_start: usize,
+    url: &str,
+) -> Vec<LinkParameter> {
     let Some(parts) = split_url(url) else {
         return Vec::new();
     };
@@ -67,11 +113,7 @@ pub(super) fn listed_parameters(document: &str, url_start: usize, url: &str) -> 
         let Some(rule) = rules::inspection_rule(key, value) else {
             continue;
         };
-        listed.push(parameter(
-            document,
-            url_start + parts.query_at + start,
-            rule,
-        ));
+        listed.push(parameter(lines, url_start + parts.query_at + start, rule));
     }
     listed
 }
@@ -85,7 +127,7 @@ fn keep(url: &str) -> UrlEdit {
 }
 
 fn removable_pairs(
-    document: &str,
+    lines: &LineIndex,
     url_start: usize,
     query_at: usize,
     query: &str,
@@ -100,7 +142,7 @@ fn removable_pairs(
         let Some(rule) = rules::removal_rule(key, value, groups) else {
             continue;
         };
-        removals.push(parameter(document, url_start + query_at + start, rule));
+        removals.push(parameter(lines, url_start + query_at + start, rule));
     }
     removals
 }
@@ -120,8 +162,8 @@ fn kept_segments(
         .collect()
 }
 
-fn parameter(document: &str, index: usize, rule: &LinkRule) -> LinkParameter {
-    let point = TextPoint::from_byte_index(document, index).expect("query key is a char boundary");
+fn parameter(lines: &LineIndex, index: usize, rule: &LinkRule) -> LinkParameter {
+    let point = lines.point(index).expect("query key is a char boundary");
     LinkParameter {
         line: point.line,
         column: point.column,
@@ -236,7 +278,7 @@ fn in_scope(parts: &Parts<'_>, scope: LinkCleanScope<'_>) -> bool {
 
 fn path_in_scope(path: &str, prefix: &str) -> bool {
     path.strip_prefix(prefix)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        .is_some_and(|rest| rest.is_empty() || prefix.ends_with('/') || rest.starts_with('/'))
 }
 
 fn rebuild(parts: &Parts<'_>, query: Option<String>) -> String {

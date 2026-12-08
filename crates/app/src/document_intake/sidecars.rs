@@ -36,7 +36,10 @@ fn scan_with(
         let mut adjacent = name.to_os_string();
         adjacent.push(kind.suffix());
         match metadata(&parent.join(adjacent)) {
-            Ok(value) if value.is_file() && !value.file_type().is_symlink() => {
+            Ok(value) if value.file_type().is_symlink() => {
+                observation.completeness = SidecarScanCompleteness::Incomplete;
+            }
+            Ok(value) if value.is_file() => {
                 observation.present.push(kind);
             }
             Ok(_) => {}
@@ -115,5 +118,25 @@ mod tests {
             Err(DocumentIntakeError::Cancelled)
         ));
         assert_eq!(calls, 1);
+    }
+
+    #[test]
+    fn symlinked_sidecar_marks_scan_incomplete_without_following_target() {
+        let root = tempfile::tempdir().expect("root");
+        let source = root.path().join("draft.txt");
+        let target = root.path().join("external.c2pa");
+        let link = root.path().join("draft.txt.c2pa");
+        fs::write(&source, b"hello").expect("source");
+        fs::write(&target, b"manifest").expect("target");
+        #[cfg(unix)]
+        let linked = std::os::unix::fs::symlink(&target, &link).is_ok();
+        #[cfg(windows)]
+        let linked = std::os::windows::fs::symlink_file(&target, &link).is_ok();
+        if !linked {
+            return;
+        }
+        let observed = scan(Some(&source), &CancellationToken::new()).expect("scan result");
+        assert_eq!(observed.present, []);
+        assert_eq!(observed.completeness, SidecarScanCompleteness::Incomplete);
     }
 }

@@ -70,23 +70,21 @@ fn strip_usage_prefix(usage: &str) -> String {
 }
 
 fn plain(text: &str) -> String {
-    let mut clean = String::new();
+    let mut stripped = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     while let Some(character) = chars.next() {
         if character == '\u{1b}' && chars.peek() == Some(&'[') {
             chars.next();
             for next in chars.by_ref() {
-                if next.is_ascii_alphabetic() {
+                if ('@'..='~').contains(&next) {
                     break;
                 }
             }
             continue;
         }
-        if !character.is_control() || character == '\n' {
-            clean.push(character);
-        }
+        stripped.push(character);
     }
-    clean
+    crate::render::escape_for_display(&stripped)
 }
 
 fn command_token(arguments: &[OsString]) -> Option<String> {

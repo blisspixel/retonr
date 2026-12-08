@@ -39,7 +39,10 @@ The shared headless document services now serve CLI and terminal review, includi
 bounded catalogs, retained intake, metadata decisions, and cancellable asynchronous
 review. Terminal qualification closeout is implemented for both Passed and
 PolicyDenied outcomes with atomic inert persistence and readback, and the eval-owned
-`VerifiedGenerationQualification` compiler is implemented. The latest runtime diagnostic identified
+`VerifiedGenerationQualification` and `VerifiedGenerationActivation` compilers,
+schema 20 activation decisions and single-slot active bindings, and zero-network
+deterministic protocol plan projection are implemented (granting no launch, runtime,
+or live-use authority; no model and runtime combination is qualified). The latest runtime diagnostic identified
 and fixed bootstrap preparation using the startup deadline. Existing phase limits
 remain intact, and a fresh exact-source runtime build is the next evidence task.
 See [Current state](current-state.md) for the completed tests and evidence limits.

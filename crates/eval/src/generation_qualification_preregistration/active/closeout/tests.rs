@@ -10,6 +10,7 @@ use rewrite_model::{
 };
 use rewrite_model_store::WriteDisposition;
 
+mod activation;
 mod store;
 
 #[expect(
@@ -179,6 +180,13 @@ pub(crate) fn exercise(
             assert_eq!(
                 verified.revalidate(&cancelled),
                 Err(crate::VerifiedGenerationQualificationError::Cancelled)
+            );
+
+            activation::exercise_verified_activation(
+                repository,
+                verified,
+                &connection,
+                cancellation,
             );
         } else {
             let input = crate::VerifiedGenerationQualificationCompilerInput {

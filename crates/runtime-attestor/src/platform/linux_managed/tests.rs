@@ -149,7 +149,7 @@ fn visible_holder_must_be_the_exact_expected_outer_pid() {
     let program = IdleProgram::unaliased_shell();
     let mut child = program.spawn_blocked();
     program.wait_until_live(&mut child);
-    let expected = expectation_for(child.id(), 0, 0, 0, 0);
+    let expected = try_expectation_for(child.id(), 0, 0, 0, 0).expect("managed expectation");
     let result = NativeManagedLinuxProcessObserver.attach(
         endpoint,
         socket_diagnostics(true, true, false),
@@ -185,7 +185,7 @@ fn host_diagnostics_cannot_replace_a_distinct_target_namespace_when_available() 
         return;
     };
     let deadline = Instant::now() + Duration::from_secs(2);
-    let isolated = loop {
+    let expected = loop {
         if child
             .try_wait()
             .expect("read unshare child status")
@@ -195,23 +195,22 @@ fn host_diagnostics_cannot_replace_a_distinct_target_namespace_when_available() 
         }
         let metadata =
             File::open(format!("/proc/{}/ns/net", child.id())).and_then(|file| file.metadata());
-        if metadata.is_ok_and(|metadata| {
+        let distinct_netns = metadata.is_ok_and(|metadata| {
             metadata.dev() != host_namespace.dev() || metadata.ino() != host_namespace.ino()
-        }) {
-            break true;
+        });
+        if distinct_netns && let Some(expectation) = try_expectation_for(child.id(), 0, 0, 0, 0) {
+            break Some(expectation);
         }
         if Instant::now() >= deadline {
-            break false;
+            break None;
         }
         thread::sleep(Duration::from_millis(5));
     };
-    if !isolated {
+    let Some(expected) = expected else {
         let _ = child.kill();
         let _ = child.wait();
         return;
-    }
-
-    let expected = expectation_for(child.id(), 0, 0, 0, 0);
+    };
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("bind host listener");
     let endpoint = ListenerEndpoint::new(listener.local_addr().expect("host listener address"))
         .expect("valid endpoint");
@@ -436,29 +435,34 @@ fn current_expectation(
     namespace_inode_delta: u64,
     diagnostics_uid_delta: u32,
 ) -> ManagedLinuxProcessExpectation {
-    expectation_for(
+    try_expectation_for(
         std::process::id(),
         start_delta,
         executable_inode_delta,
         namespace_inode_delta,
         diagnostics_uid_delta,
     )
+    .expect("managed expectation")
 }
 
-fn expectation_for(
+fn try_expectation_for(
     pid: u32,
     start_delta: u64,
     executable_inode_delta: u64,
     namespace_inode_delta: u64,
     diagnostics_uid_delta: u32,
-) -> ManagedLinuxProcessExpectation {
-    let executable = File::open(format!("/proc/{pid}/exe")).expect("open executable");
-    let executable = executable.metadata().expect("executable metadata");
-    let namespace = File::open(format!("/proc/{pid}/ns/net")).expect("open network namespace");
-    let namespace = namespace.metadata().expect("namespace metadata");
+) -> Option<ManagedLinuxProcessExpectation> {
+    let executable = File::open(format!("/proc/{pid}/exe"))
+        .ok()?
+        .metadata()
+        .ok()?;
+    let namespace = File::open(format!("/proc/{pid}/ns/net"))
+        .ok()?
+        .metadata()
+        .ok()?;
     ManagedLinuxProcessExpectation::new(
         pid,
-        process_start_token(pid).expect("process start token") + start_delta,
+        process_start_token(pid).ok()? + start_delta,
         executable.dev(),
         executable.ino() + executable_inode_delta,
         executable.len(),
@@ -466,7 +470,7 @@ fn expectation_for(
         namespace.ino() + namespace_inode_delta,
         geteuid().as_raw() + diagnostics_uid_delta,
     )
-    .expect("managed expectation")
+    .ok()
 }
 
 fn socket_diagnostics(nonblocking: bool, bound: bool, connected: bool) -> File {

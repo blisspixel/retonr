@@ -19,6 +19,7 @@ mod sixteen;
 mod ten;
 mod thirteen;
 mod twelve;
+mod twenty;
 
 use eight::migrate_schema_seven;
 use eighteen::migrate_schema_seventeen;
@@ -26,6 +27,7 @@ use eleven::migrate_schema_ten;
 use fifteen::migrate_schema_fourteen;
 use fourteen::migrate_schema_thirteen;
 use nine::migrate_schema_eight;
+use routing::migrate_schema_one;
 use seven::migrate_schema_six;
 use seventeen::migrate_schema_sixteen;
 use sixteen::migrate_schema_fifteen;
@@ -36,12 +38,13 @@ use twelve::migrate_schema_eleven;
 pub(super) use shape::{
     validate_schema_eight, validate_schema_eighteen, validate_schema_eleven,
     validate_schema_fifteen, validate_schema_five, validate_schema_four, validate_schema_fourteen,
-    validate_schema_nine, validate_schema_one, validate_schema_seven, validate_schema_seventeen,
-    validate_schema_shape, validate_schema_six, validate_schema_sixteen, validate_schema_ten,
-    validate_schema_thirteen, validate_schema_three, validate_schema_twelve, validate_schema_two,
+    validate_schema_nine, validate_schema_nineteen, validate_schema_one, validate_schema_seven,
+    validate_schema_seventeen, validate_schema_shape, validate_schema_six, validate_schema_sixteen,
+    validate_schema_ten, validate_schema_thirteen, validate_schema_three, validate_schema_twelve,
+    validate_schema_two,
 };
 
-pub(super) const STORE_SCHEMA_VERSION: i64 = 19;
+pub(super) const STORE_SCHEMA_VERSION: i64 = 20;
 
 pub(super) fn migrate_existing_transaction(
     connection: &Connection,
@@ -68,7 +71,8 @@ fn create_current_schema(connection: &Connection) -> StoreResult<()> {
     migrate_schema_fifteen(connection)?;
     migrate_schema_sixteen(connection)?;
     migrate_schema_seventeen(connection)?;
-    nineteen::migrate_schema_eighteen(connection)
+    nineteen::migrate_schema_eighteen(connection)?;
+    twenty::migrate_schema_nineteen(connection)
 }
 
 fn create_schema_two(connection: &Connection) -> StoreResult<()> {
@@ -399,6 +403,9 @@ pub(super) use seventeen::create_schema_sixteen_fixture;
 #[cfg(test)]
 pub(super) use nineteen::{create_schema_eighteen_fixture, create_schema_seventeen_fixture};
 
+#[cfg(test)]
+pub(super) use twenty::create_schema_nineteen_fixture;
+
 const SCHEMA_ONE_SQL: &str = "CREATE TABLE artifact_manifests (
          artifact_id TEXT PRIMARY KEY NOT NULL CHECK(length(artifact_id) = 64),
          record_json TEXT NOT NULL
@@ -461,27 +468,6 @@ fn create_schema_one(connection: &Connection) -> StoreResult<()> {
 #[cfg(test)]
 pub(super) fn create_schema_one_fixture(connection: &Connection) -> StoreResult<()> {
     create_schema_one(connection)
-}
-
-fn migrate_schema_one(connection: &Connection) -> StoreResult<()> {
-    connection.execute_batch(
-        "ALTER TABLE installed_artifacts
-                 ADD COLUMN installation_epoch INTEGER NOT NULL DEFAULT 1
-                 CHECK(installation_epoch BETWEEN 1 AND 9223372036854775807);
-
-             CREATE TABLE artifact_removals (
-                 artifact_id TEXT PRIMARY KEY NOT NULL CHECK(length(artifact_id) = 64),
-                 installation_epoch INTEGER NOT NULL
-                     CHECK(installation_epoch BETWEEN 1 AND 9223372036854775807),
-                 phase TEXT NOT NULL CHECK(phase IN ('prepared', 'completed')),
-                 record_json TEXT NOT NULL
-                     CHECK(length(CAST(record_json AS BLOB)) <= 1048576),
-                 FOREIGN KEY(artifact_id) REFERENCES artifact_manifests(artifact_id)
-             ) STRICT;
-
-             PRAGMA user_version = 2;",
-    )?;
-    Ok(())
 }
 
 pub(super) fn initialize_empty(connection: &mut Connection) -> StoreResult<()> {

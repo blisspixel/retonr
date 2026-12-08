@@ -23,6 +23,7 @@ use thiserror::Error;
 
 use super::{GenerationQualificationPreparationError, check_gate};
 
+mod activation;
 mod activation_admission;
 mod candidate_execution;
 mod closeout;
@@ -32,6 +33,8 @@ mod receipt_set;
 mod repeatability;
 mod resource;
 mod resource_rejection;
+
+pub(crate) use activation::ActivationRepositoryError;
 
 /// Failure to open the durable qualification preregistration repository.
 #[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]

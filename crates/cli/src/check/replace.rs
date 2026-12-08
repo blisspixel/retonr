@@ -240,7 +240,7 @@ pub(crate) fn write_exclusive(
         .open(path)
         .map_err(|error| {
             if error.kind() == std::io::ErrorKind::AlreadyExists {
-                RunFailure::output_exists_for(command)
+                RunFailure::output_exists_at(command, path)
             } else {
                 RunFailure::operational(command)
             }
@@ -253,7 +253,7 @@ pub(crate) fn write_exclusive(
 /// Rejects any filesystem entry, including a dangling link, at a planned new path.
 pub(crate) fn require_unoccupied_path(path: &Path, command: CommandName) -> Result<(), RunFailure> {
     match fs::symlink_metadata(path) {
-        Ok(_) => Err(RunFailure::output_exists_for(command)),
+        Ok(_) => Err(RunFailure::output_exists_at(command, path)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(_) => Err(RunFailure::operational(command)),
     }
@@ -345,7 +345,24 @@ pub(super) fn require_single_link(
     _metadata: &fs::Metadata,
     command: CommandName,
 ) -> Result<(), RunFailure> {
-    let file = fs::File::open(path).map_err(|_| RunFailure::operational(command))?;
+    use std::os::windows::fs::{MetadataExt as _, OpenOptionsExt as _};
+
+    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
+
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .map_err(|_| RunFailure::operational(command))?;
+    let opened_metadata = file
+        .metadata()
+        .map_err(|_| RunFailure::operational(command))?;
+    if opened_metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+        || !opened_metadata.is_file()
+    {
+        return Err(usage(command, "in-place requires a regular file"));
+    }
     let information = winx::winapi_util::file::information(&file)
         .map_err(|_| RunFailure::operational(command))?;
     if information.number_of_links() != 1 {

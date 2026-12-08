@@ -328,4 +328,4 @@ impl ArtifactStateStore {
 
 #[cfg(test)]
 #[path = "candidate_judge_execution/tests.rs"]
-mod tests;
+pub(crate) mod tests;

@@ -3,6 +3,8 @@
 //! These records bind bounded identities and cross-record relationships. They do
 //! not prove that an attempt ran and grant no qualification or live-use authority.
 
+mod activation_decision;
+mod active_binding;
 mod attempt_record;
 mod candidate_judge;
 mod case;
@@ -32,6 +34,18 @@ mod repetition;
 mod selection_policy;
 mod suite;
 
+pub use activation_decision::{
+    GENERATION_ACTIVATION_DECISION_ID_DOMAIN, GenerationActivationActionV1,
+    GenerationActivationDecisionId, GenerationActivationDecisionV1,
+    GenerationActivationDecisionV1Error, GenerationActivationDecisionV1Relations,
+    MAX_GENERATION_ACTIVATION_DECISION_CANONICAL_BYTES,
+    MAX_GENERATION_ACTIVATION_DECISION_JSON_BYTES,
+};
+pub use active_binding::{
+    ACTIVE_GENERATION_BINDING_ID_DOMAIN, ActiveGenerationBindingId, ActiveGenerationBindingV1,
+    ActiveGenerationBindingV1Error, ActiveGenerationBindingV1Relations,
+    MAX_ACTIVE_GENERATION_BINDING_CANONICAL_BYTES, MAX_ACTIVE_GENERATION_BINDING_JSON_BYTES,
+};
 pub use attempt_record::{
     CandidateGenerationAttemptCleanupDispositionV1, CandidateGenerationAttemptDispositionV1,
     CandidateGenerationAttemptFailureCategoryV1, CandidateGenerationAttemptFailurePhaseV1,

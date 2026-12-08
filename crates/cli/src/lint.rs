@@ -22,14 +22,31 @@ use crate::{
     failure::{InputRole, RunFailure},
 };
 
+/// Maximum findings collected for one single-document or comparative lint run.
+const SINGLE_DOCUMENT_MAXIMUM_FINDINGS: usize = 16_384;
+
 /// Owned arguments for editorial lint inspection.
 pub(crate) struct LintRequest {
-    pub(crate) source: PathBuf,
+    pub(crate) source: Option<PathBuf>,
+    pub(crate) list_rules: bool,
     pub(crate) recursive: bool,
     pub(crate) candidate: Option<PathBuf>,
     pub(crate) fail_on_findings: bool,
     /// Color choice for the human report.
     pub(crate) color: crate::presentation::ColorChoice,
+}
+
+/// Read-only listing of the editorial lint rule catalog.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+struct LintRuleCatalogReport {
+    rules_count: usize,
+    rules: Vec<LintRuleEntry>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+struct LintRuleEntry {
+    id: &'static str,
+    description: &'static str,
 }
 
 /// Report for single-document editorial lint inspection.
@@ -66,30 +83,83 @@ pub struct ComparativeLintReport {
 
 /// Inspects one or two documents against deterministic editorial rules.
 pub(crate) fn run(request: &LintRequest, format: ReportFormat) -> Result<ExitCode, RunFailure> {
-    if std::fs::symlink_metadata(&request.source)
+    if request.list_rules {
+        if request.source.is_some()
+            || request.recursive
+            || request.candidate.is_some()
+            || request.fail_on_findings
+        {
+            return Err(RunFailure::usage_with(
+                CommandName::Lint,
+                "--list-rules cannot be combined with input paths or lint flags",
+            ));
+        }
+        return run_list_rules(format);
+    }
+    let Some(source) = request.source.as_deref() else {
+        return Err(RunFailure::usage_with(
+            CommandName::Lint,
+            "a source path or --list-rules is required",
+        ));
+    };
+    if std::fs::symlink_metadata(source)
         .is_ok_and(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink())
     {
-        return directory::run(request, format);
+        return directory::run(source, request, format);
     }
     if request.recursive {
-        return Err(RunFailure::usage_for(CommandName::Lint));
+        return Err(RunFailure::usage_with(
+            CommandName::Lint,
+            "--recursive requires a directory source",
+        ));
     }
     if let Some(candidate_path) = &request.candidate {
         run_comparative(
-            &request.source,
+            source,
             candidate_path,
             request.fail_on_findings,
             request.color,
             format,
         )
     } else {
-        run_single(
-            &request.source,
-            request.fail_on_findings,
-            request.color,
-            format,
-        )
+        run_single(source, request.fail_on_findings, request.color, format)
     }
+}
+
+fn run_list_rules(format: ReportFormat) -> Result<ExitCode, RunFailure> {
+    let entries: Vec<LintRuleEntry> = EditorialLintService::catalog()
+        .into_iter()
+        .map(|entry| LintRuleEntry {
+            id: entry.id,
+            description: entry.description,
+        })
+        .collect();
+    let report = LintRuleCatalogReport {
+        rules_count: entries.len(),
+        rules: entries,
+    };
+    let bytes = match format {
+        ReportFormat::Json => {
+            let mut bytes = crate::render::to_safe_pretty_json(&SuccessEnvelope::new(
+                CommandName::Lint,
+                &report,
+            ))
+            .map_err(|_| RunFailure::operational(CommandName::Lint))?;
+            bytes.push(b'\n');
+            bytes
+        }
+        ReportFormat::Text => {
+            let mut text = format!("editorial_lint_rules: {}\n", report.rules_count);
+            for rule in &report.rules {
+                let _ = writeln!(text, "{:<34} {}", rule.id, rule.description);
+            }
+            let terminal = crate::presentation::stdout_is_terminal();
+            crate::presentation::wrap(&text, crate::presentation::terminal_width(terminal))
+                .into_bytes()
+        }
+    };
+    write_stdout(&bytes).map_err(|_| RunFailure::operational(CommandName::Lint))?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn run_single(
@@ -103,7 +173,11 @@ fn run_single(
     let source_text = String::from_utf8(source_bytes)
         .map_err(|_| RunFailure::invalid_utf8(CommandName::Lint, InputRole::Source, source_path))?;
 
-    let findings = EditorialLintService::lint(&source_text);
+    let findings = EditorialLintService::lint_bounded(
+        strip_utf8_bom(&source_text),
+        SINGLE_DOCUMENT_MAXIMUM_FINDINGS,
+    )
+    .map_err(|_| lint_finding_limit())?;
     let findings_count = findings.len();
     let status = if findings_count == 0 {
         "clean"
@@ -135,7 +209,10 @@ fn run_comparative(
     format: ReportFormat,
 ) -> Result<ExitCode, RunFailure> {
     if is_standard_stream(source_path) && is_standard_stream(candidate_path) {
-        return Err(RunFailure::usage_for(CommandName::Lint));
+        return Err(RunFailure::usage_with(
+            CommandName::Lint,
+            "source and candidate cannot both read standard input",
+        ));
     }
 
     let source_bytes = read_input_bounded(source_path, MAX_CANDIDATE_CHECK_BYTES)
@@ -149,7 +226,12 @@ fn run_comparative(
         RunFailure::invalid_utf8(CommandName::Lint, InputRole::Candidate, candidate_path)
     })?;
 
-    let comparison = EditorialLintService::compare(&source_text, &candidate_text);
+    let comparison = EditorialLintService::compare_bounded(
+        strip_utf8_bom(&source_text),
+        strip_utf8_bom(&candidate_text),
+        SINGLE_DOCUMENT_MAXIMUM_FINDINGS,
+    )
+    .map_err(|_| lint_finding_limit())?;
     let is_strict_improvement = comparison.is_strict_improvement();
     let status = if comparison.candidate_findings.is_empty() {
         "clean"
@@ -181,6 +263,23 @@ fn run_comparative(
     }
 }
 
+pub(super) fn strip_utf8_bom(text: &str) -> &str {
+    text.strip_prefix('\u{FEFF}').unwrap_or(text)
+}
+
+fn lint_finding_limit() -> RunFailure {
+    RunFailure {
+        command: CommandName::Lint,
+        body: crate::contract::ErrorBody::new(
+            crate::contract::ErrorCategory::Compatibility,
+            crate::contract::ErrorCode::ResourceLimitExceeded,
+            false,
+        ),
+        exit_code: ExitCode::from(crate::contract::EXIT_COMPATIBILITY),
+        message: "document exceeds the supported lint finding limit",
+    }
+}
+
 fn is_standard_stream(path: &Path) -> bool {
     path.as_os_str() == STANDARD_STREAM_PATH
 }
@@ -198,7 +297,7 @@ pub(super) fn format_finding_line(finding: &EditorialFinding) -> String {
     )
 }
 
-pub(super) fn findings_in_document_order(findings: &[EditorialFinding]) -> Vec<&EditorialFinding> {
+pub(crate) fn findings_in_document_order(findings: &[EditorialFinding]) -> Vec<&EditorialFinding> {
     let mut ordered: Vec<&EditorialFinding> = findings.iter().collect();
     ordered.sort_by(|left, right| {
         let left_at = left
@@ -303,6 +402,12 @@ fn render_comparative_text(
     if !report.comparison.introduced_findings.is_empty() {
         let _ = writeln!(text, "introduced:");
         for finding in findings_in_document_order(&report.comparison.introduced_findings) {
+            let _ = writeln!(text, "{}", format_finding_line(finding));
+        }
+    }
+    if !report.comparison.retained_findings.is_empty() {
+        let _ = writeln!(text, "retained:");
+        for finding in findings_in_document_order(&report.comparison.retained_findings) {
             let _ = writeln!(text, "{}", format_finding_line(finding));
         }
     }

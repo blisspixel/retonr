@@ -162,6 +162,7 @@ pub(super) fn emit_density_windows(
     if findings.exceeded() {
         return;
     }
+    let words = super::density::count_words(text);
     let mut ordinals = ExactOrdinals::new();
     let mut hits = Vec::new();
     let mut index = 0;
@@ -170,18 +171,19 @@ pub(super) fn emit_density_windows(
             let occurrence = ordinals.note(&text[start..end], start);
             if accept(text, quotes, findings, rule, start, end) {
                 hits.push((start, end, occurrence));
+                if hits.len() > findings.remaining()
+                    && super::density::rate_met(hits.len(), words, rate.floor, rate.per_thousand)
+                {
+                    findings.refuse();
+                    return;
+                }
             }
             index = end;
             continue;
         }
         index += super::residue::next_char_len(text, index);
     }
-    if !super::density::rate_met(
-        hits.len(),
-        super::density::count_words(text),
-        rate.floor,
-        rate.per_thousand,
-    ) {
+    if !super::density::rate_met(hits.len(), words, rate.floor, rate.per_thousand) {
         return;
     }
     for (start, end, occurrence) in hits {

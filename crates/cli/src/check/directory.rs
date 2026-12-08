@@ -27,17 +27,14 @@ pub(super) fn is_real_directory(path: &Path) -> bool {
         .is_ok_and(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink())
 }
 
-pub(super) fn run(
-    request: &CheckRequest,
-    format: ReportFormat,
-    style_samples: Option<&rewrite_app::StyleSampleProfile>,
-) -> Result<ExitCode, RunFailure> {
+pub(super) fn run(request: &CheckRequest, format: ReportFormat) -> Result<ExitCode, RunFailure> {
     validate_request(request)?;
     let cancellation = CancellationToken::new();
     let signal = cancellation.clone();
     ctrlc::try_set_handler(move || signal.cancel())
         .map_err(|_| RunFailure::operational(CommandName::Check))?;
-    let report = build_report(request, &cancellation, style_samples)?;
+    let style_samples = super::load_style_samples(&request.style_sample_paths, &cancellation)?;
+    let report = build_report(request, &cancellation, style_samples.as_ref())?;
     require_not_cancelled(&cancellation, CommandName::Check)?;
     report.write(format, &request.report)?;
     Ok(
@@ -252,8 +249,7 @@ fn read_coherent(
     if metadata.file_type().is_symlink() || !metadata.is_file() {
         return Err(RunFailure::concurrent_modification(CommandName::Check));
     }
-    replace::require_single_link(&path, &metadata, CommandName::Check)
-        .map_err(|_| RunFailure::usage_for(CommandName::Check))?;
+    replace::require_single_link(&path, &metadata, CommandName::Check)?;
     let remaining = MAXIMUM_TOTAL_BYTES
         .saturating_sub(*total_bytes)
         .min(MAX_CANDIDATE_CHECK_BYTES);

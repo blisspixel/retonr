@@ -6,6 +6,8 @@ use super::*;
 use crate::generation_qualification::*;
 use crate::{ModelLicenseControlId, ModelPackageFoundationId};
 
+#[path = "tests/activation.rs"]
+mod activation;
 #[path = "tests/decision.rs"]
 mod decision;
 #[path = "tests/invalidation.rs"]

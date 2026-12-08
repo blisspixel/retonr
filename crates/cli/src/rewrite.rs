@@ -64,6 +64,15 @@ pub(crate) fn run(request: &RewriteRequest) -> Result<ExitCode, RunFailure> {
         request.in_place,
         CommandName::Rewrite,
     )?;
+    if request.format == ReportFormat::Json
+        && request.inspection.diff
+        && destination_report_target(&destination) == crate::check::ReportTarget::Diagnostic
+    {
+        return Err(RunFailure::usage_with(
+            CommandName::Rewrite,
+            "--format json cannot be combined with --output - and --diff",
+        ));
+    }
     replace::validate_destination_preflight(
         &destination,
         request.inspection.dry_run,

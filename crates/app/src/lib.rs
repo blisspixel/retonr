@@ -132,7 +132,7 @@ pub use installed_ollama_import::{
     OllamaModelImportLimits, OllamaModelImportResult, OllamaModelReference,
     PackageManifestWriteDisposition,
 };
-pub use lint::EditorialLintService;
+pub use lint::{EditorialLintService, EditorialRuleInfo};
 pub use package_attestation::*;
 pub use reviewed_ollama_runtime_import::{
     OllamaRuntimeImportError, OllamaRuntimeImportEvidence, OllamaRuntimeImportLimits,
@@ -140,9 +140,10 @@ pub use reviewed_ollama_runtime_import::{
 };
 pub use rewrite_engine::{
     ChangeShare, ClaimShadowObserver, EngineError, LINK_RULE_CATALOG_VERSION, LinkCleanGroup,
-    LinkCleanReport, LinkCleanScope, LinkError, LinkInventory, LinkParameter, LinkSkip,
-    ProtectionError, SIGNED_QUERY_REASON, STYLE_DISTANCE_NOTICE, StyleDistance, StyleFeature,
-    StyleSampleProfile, clean_links, inventory_links,
+    LinkCleanReport, LinkCleanScope, LinkError, LinkInventory, LinkParameter, LinkRuleCatalogEntry,
+    LinkSkip, ProtectionError, SIGNED_QUERY_REASON, STYLE_DISTANCE_NOTICE, SignatureIndicatorEntry,
+    StyleDistance, StyleFeature, StyleSampleProfile, clean_links, inventory_links,
+    link_rule_catalog, signed_query_indicators,
 };
 pub use rewrite_text_adapter::{
     CarrierPresence, ControlCounts, DecodedTagMapping, InvisibleInventoryDetail, InvisibleLocation,

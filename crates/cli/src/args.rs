@@ -91,8 +91,7 @@ pub(crate) enum Command {
     ///
     /// Needs a qualified local model; not available in this build.
     /// Flags --clipboard and --copy-output refuse before any file or clipboard access.
-    /// A recovered generation binding can attach in-process fake-backend
-    /// conformance. The command does not start a runtime or access the network.
+    /// The command does not start a runtime or access the network.
     Rewrite {
         /// UTF-8 source file, directory, or - for standard input.
         #[arg(
@@ -115,6 +114,7 @@ pub(crate) enum Command {
         /// Replace the source after retaining a sibling .retonr-backup.
         ///
         /// Standard input, --output, symlinks, and directories are refused.
+        /// Access-preserving in-place replacement is currently supported on Linux.
         #[arg(short, long)]
         in_place: bool,
         /// Accepted with --in-place. Implied by --in-place.
@@ -185,6 +185,7 @@ pub(crate) enum Command {
         /// Replace the source after retaining a sibling .retonr-backup.
         ///
         /// Standard input, --output, symlinks, and directories are refused.
+        /// Access-preserving in-place replacement is currently supported on Linux.
         #[arg(short, long)]
         in_place: bool,
         /// Accepted with --in-place. Implied by --in-place.
@@ -312,15 +313,18 @@ pub(crate) enum Command {
     /// text has no assistant residue.
     Lint {
         /// UTF-8 file or directory to inspect, or - for standard input.
-        #[arg(value_name = "SOURCE")]
-        source: PathBuf,
+        #[arg(value_name = "SOURCE", required_unless_present = "list_rules")]
+        source: Option<PathBuf>,
+        /// List every deterministic editorial lint rule family and exit.
+        #[arg(long = "list-rules")]
+        list_rules: bool,
         /// Recurse into real child directories without following links.
         #[arg(short, long)]
         recursive: bool,
         /// Optional candidate file to compare against the source.
         #[arg(long, value_name = "CANDIDATE")]
         candidate: Option<PathBuf>,
-        /// Return exit code 3 when editorial defects are detected.
+        /// Return exit code 3 when findings are detected (or when new findings are introduced with --candidate).
         #[arg(long)]
         fail_on_findings: bool,
     },

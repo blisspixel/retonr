@@ -34,6 +34,42 @@ contains 74 cases. This does not admit a runtime or widen production approval.
 
 ## Implemented
 
+Schema 20 adds `generation_activation_decisions` and the single-slot
+`active_generation_bindings` table to `rewrite-model-store`, with atomic
+activate and deactivate transactions, invalidation-aware cold readback, and
+verified migration from schema 19. In `rewrite-eval`,
+`VerifiedGenerationActivation` and `VerifiedGenerationActivationCompiler`
+activate or deactivate a `VerifiedGenerationQualification` with live join
+revalidation and fail-closed invalidation checks. Deterministic zero-network
+protocol plan projection (`project_stage_one_smoke_suite`,
+`project_stage_two_editorial_suite`, `project_full_checked_in_editorial_suite`,
+and `project_suite_repetitions`) maps the 8-case Stage 1 smoke suite (with
+fixed, reversed, and deterministic-shuffle repetitions) and the checked-in
+synthetic editorial corpora into immutable schema-9 cluster, case, contract,
+and suite records. These records and authorities grant no launch, runtime, or
+live-use authority; production approval roots remain empty and no model and
+runtime combination is qualified.
+
+Model-free CLI, engine, text-adapter, and TUI hardening and usability fixes
+are implemented: `locate_invisible` runs in linear time with bounded run
+memory and early exit; `links` uses a per-document line index and supports
+trailing-slash `--path-prefix` values (including `/`), balanced nested
+parentheses in URL extraction, UTF-8 BOM preservation, and `retonr links rules`
+catalog discovery; `retonr lint --list-rules` lists all 47 rule families
+offline; single-document and comparative `lint` enforce a 16,384-finding cap,
+handle UTF-8 BOMs and lone-CR line breaks consistently, report all unquoted
+occurrences of exact-phrase rules, and show retained findings in comparative
+text output; `check` rejects candidate UTF-8 BOM injection on BOM-less sources,
+rejects `--style-sample -` stdin collisions and `--format json -o - --diff`
+stream collisions, fixes structure-failure reporting on length-changed lines,
+and attaches colliding path diagnostics to existing-destination errors; parse
+errors and diagnostics escape Unicode bidi and invisible controls; Windows
+direct-read and in-place link checks open handles without following reparse
+points; and `retonr tui` supports `-r`, shows `[wrap:on|off sync:on|off]`,
+sorts findings with line/column locations and comparative tags, highlights
+source and candidate spans on their own lines, auto-scrolls to located spans,
+clamps pane scrolling, and guards/scrolls the help overlay.
+
 Shared typed document selection, metadata intake, bounded catalogs, and an
 asynchronous read-only review bridge are implemented in `rewrite-app`. Catalog
 selection binds an exact portable path and expected digest to retained unaliased

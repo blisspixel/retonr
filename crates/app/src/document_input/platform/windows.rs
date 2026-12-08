@@ -65,6 +65,19 @@ pub(crate) fn is_indirect(metadata: &Metadata) -> bool {
     metadata.file_attributes() & 0x0000_0400 != 0
 }
 
-pub(crate) fn path_state(path: &Path, _metadata: &Metadata) -> io::Result<FileState> {
-    super::super::file_state(&open_followed(path)?)
+pub(crate) fn path_state(path: &Path, _metadata: &Metadata, direct: bool) -> io::Result<FileState> {
+    let file = if direct {
+        let opened = OpenOptions::new()
+            .read(true)
+            .share_mode(SHARE_READ_WRITE)
+            .custom_flags(OPEN_REPARSE | BACKUP_SEMANTICS)
+            .open(path)?;
+        if is_indirect(&opened.metadata()?) {
+            return Err(super::super::changed());
+        }
+        opened
+    } else {
+        open_followed(path)?
+    };
+    super::super::file_state(&file)
 }

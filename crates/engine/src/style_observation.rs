@@ -6,7 +6,9 @@
 
 use serde::Serialize;
 
-use crate::lint::{RuleCatalog, lint_text};
+use crate::lint::{RuleCatalog, lint_text_capped};
+
+const STYLE_LINT_CAP: usize = 16_384;
 
 /// Stable notice carried beside every style-feature distance.
 pub const STYLE_DISTANCE_NOTICE: &str = "This is a style-feature distance, not an authorship verdict. It has no acceptance or ranking authority.";
@@ -211,7 +213,7 @@ fn measure(text: &str) -> Counts {
             _ => {}
         }
     }
-    for finding in lint_text(text) {
+    for finding in lint_text_capped(text, STYLE_LINT_CAP) {
         if let Some(index) = RuleCatalog::ALL
             .iter()
             .position(|rule| rule.id() == finding.rule_id)

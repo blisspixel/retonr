@@ -64,6 +64,14 @@ fn validate_directory_invocation(request: &RewriteRequest) -> Result<(), RunFail
     if request.inspection.trace.is_some() {
         return Err(usage("directory dry-run does not write a rewrite trace"));
     }
+    if request.raw_terminal || request.confirmed {
+        return Err(usage(
+            "directory dry-run is incompatible with raw-terminal output flags",
+        ));
+    }
+    if request.data_directory.is_some() {
+        return Err(usage("directory dry-run does not use a data directory"));
+    }
     Ok(())
 }
 
@@ -101,7 +109,7 @@ fn refuse_unsafe_output_root(source: &Path, output: &Path) -> Result<(), RunFail
 
 fn resolved_planned_path(path: &Path) -> Result<PathBuf, RunFailure> {
     let absolute = std::path::absolute(path).map_err(|_| operational())?;
-    let mut existing = lexically_normal(&absolute);
+    let mut existing = absolute;
     let mut missing = Vec::new();
     loop {
         match fs::symlink_metadata(&existing) {
@@ -113,7 +121,12 @@ fn resolved_planned_path(path: &Path) -> Result<PathBuf, RunFailure> {
                 return Ok(lexically_normal(&resolved));
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                let component = existing.file_name().ok_or_else(operational)?.to_os_string();
+                let component = existing
+                    .components()
+                    .next_back()
+                    .ok_or_else(operational)?
+                    .as_os_str()
+                    .to_os_string();
                 missing.push(component);
                 if !existing.pop() {
                     return Err(operational());
@@ -200,19 +213,14 @@ fn plan_transaction(
             });
             continue;
         }
-        let destination_path = output_dir.join(&document.relative_path);
-        match fs::symlink_metadata(&destination_path) {
-            Ok(_) => {
-                blocked.push(MappedPath {
-                    source: document.relative_path.clone(),
-                    destination: document.relative_path.clone(),
-                    digest: document.digest.clone(),
-                    reason: Some("collision"),
-                });
-                continue;
-            }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(_) => return Err(operational()),
+        if let Some(reason) = destination_block_reason(output_dir, &document.relative_path)? {
+            blocked.push(MappedPath {
+                source: document.relative_path.clone(),
+                destination: document.relative_path.clone(),
+                digest: document.digest.clone(),
+                reason: Some(reason),
+            });
+            continue;
         }
         planned.push(MappedPath {
             source: document.relative_path.clone(),
@@ -237,6 +245,38 @@ fn plan_transaction(
         blocked,
         skipped,
     })
+}
+
+fn destination_block_reason(
+    output_dir: &Path,
+    relative_path: &str,
+) -> Result<Option<&'static str>, RunFailure> {
+    let parts: Vec<_> = Path::new(relative_path)
+        .components()
+        .filter_map(|component| match component {
+            std::path::Component::Normal(part) => Some(part),
+            _ => None,
+        })
+        .collect();
+    let mut current = output_dir.to_path_buf();
+    for (index, part) in parts.iter().enumerate() {
+        let is_last = index + 1 == parts.len();
+        current.push(part);
+        match fs::symlink_metadata(&current) {
+            Ok(_) if is_last => return Ok(Some("collision")),
+            Ok(metadata) => {
+                if metadata.file_type().is_symlink() {
+                    return Ok(Some("symlink"));
+                }
+                if !metadata.is_dir() {
+                    return Ok(Some("collision"));
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(_) => return Err(operational()),
+        }
+    }
+    Ok(None)
 }
 
 fn write_plan(plan: &DirectoryPlan, format: ReportFormat) -> Result<(), RunFailure> {

@@ -3,11 +3,32 @@
 use rewrite_engine::lint;
 use rewrite_types::{EditorialComparison, EditorialFinding};
 
+/// One editorial lint rule entry exposed for offline self-discovery.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorialRuleInfo {
+    /// Stable rule identifier printed in reports.
+    pub id: &'static str,
+    /// Concise neutral description of what the rule flags.
+    pub description: &'static str,
+}
+
 /// Service for deterministic editorial quality and anti-slop inspection.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EditorialLintService;
 
 impl EditorialLintService {
+    /// Returns every editorial lint rule family in matcher order.
+    #[must_use]
+    pub fn catalog() -> Vec<EditorialRuleInfo> {
+        lint::RuleCatalog::ALL
+            .iter()
+            .map(|rule| EditorialRuleInfo {
+                id: rule.id(),
+                description: rule.description(),
+            })
+            .collect()
+    }
+
     /// Lints complete text with a finding ceiling enforced during matching.
     ///
     /// # Errors

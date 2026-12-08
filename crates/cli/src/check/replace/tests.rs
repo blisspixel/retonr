@@ -309,6 +309,7 @@ fn dangling_backup_link_is_reserved_before_document_work() {
     assert_eq!(
         failure.body,
         ErrorBody::new(ErrorCategory::Policy, ErrorCode::OutputExists, false)
+            .with_diagnostic(&backup.to_string_lossy())
     );
     assert_eq!(fs::read(&source).expect("read source"), b"original\n");
 }

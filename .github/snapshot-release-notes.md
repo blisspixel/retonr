@@ -7,6 +7,27 @@ Milestone 0.2 is still in progress, and no milestone has been released.
 
 ## Changes in this snapshot
 
+- Hardens the model-free CLI, engine, text adapter, and TUI:
+  `retonr lint --list-rules` lists all 47 editorial lint rule families offline
+  and `retonr links rules` lists all 22 reviewed link-cleanup rules and 4
+  signed-URL skip indicators (text or JSON). Fixes UTF-8 BOM and lone-CR
+  line/column parity across `lint`, `links clean`, `check`, and `tui`; rejects
+  candidate BOM injection on BOM-less sources; fixes balanced parentheses in
+  URL extraction and trailing-slash `--path-prefix` matching; eliminates
+  quadratic scanning in `inspect --locate`, `links`, and folded editorial
+  residue lint; bounds single-document `lint` and style-sample measurement
+  memory and escapes Unicode bidi/invisible controls in CLI parse errors and
+  diagnostics; enforces exact zero-change refusal on `--max-change-pct 0`;
+  treats symlinked `.c2pa` and `.xmp` sidecars as incomplete scans; blocks
+  intermediate symlink and non-directory ancestor collisions under directory
+  `rewrite --dry-run --output-dir`; rejects `--trace -` and
+  `--format json -o - --diff` on `check` and `rewrite`; improves `check`
+  structure failure reporting, stdin collision guards, directory
+  `edit_level_requested` text output, `doctor` active artifact id text output,
+  and existing-path diagnostics; hardens Windows reparse-point handle checks;
+  and adds `-r`, `[wrap/sync]` status, document-ordered located findings,
+  per-pane span highlights, scroll clamping, retained scroll/highlights across
+  failed reloads, and scrollable help to `retonr tui`.
 - Bundled SQLite moves to the rusqlite 0.43.0 release, which includes the
   libsqlite3-sys fix for RUSTSEC-2026-0459. cap-primitives 4.0.3 clears
   RUSTSEC-2026-0482, rustix 1.1.6 clears RUSTSEC-2026-0486, and url 2.5.9 clears
@@ -149,7 +170,8 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   Those percentages compare word occurrences. Whitespace is only a separator,
   and a pure reordering measures as no change. `--max-change-pct N` abstains
   with `change_budget_exceeded` when either rounded percentage is greater than
-  N. Without the flag, the share is reported and does not abstain.
+  N, and `--max-change-pct 0` abstains on any edit even when rounded shares are
+  0. Without the flag, the share is reported and does not abstain.
   `--style-sample PATH` reports `style_distance`. That distance is not an
   authorship verdict, and it does not accept or rank a candidate.
 - A text check leads with a verdict, wraps to the terminal, and ends with a
@@ -213,18 +235,21 @@ Milestone 0.2 is still in progress, and no milestone has been released.
 - Reconciles stored candidate attempts before Prepared activation. Only an entirely
   pristine plan may activate. The check does not repair, delete, or fabricate
   evidence.
-- Persists the local generation-qualification store through schema 19. The store
+- Persists the local generation-qualification store through schema 20. The store
   writes terminal evidence, one judge-execution cohort, one phase-policy denial,
   one resource-attempt result, one receipt set, one deterministic evaluation, one
-  repeatability terminal result, one qualification record, one invalidation, and
-  one selection. Each write is its own immediate transaction. A stored row grants
-  no qualification, activation, or live-use authority.
+  repeatability terminal result, one qualification record, one invalidation, one
+  selection, and atomic generation activation or deactivation transitions over
+  the single-slot active binding table. Each write is its own immediate
+  transaction. A stored row grants no launch, runtime, or live-use authority.
 - Adds terminal generation qualification closeout for Passed and PolicyDenied
-  outcomes and compiles the eval-owned `VerifiedGenerationQualification` authority
-  from fresh durable readbacks and live authorities.
+  outcomes, compiles the eval-owned `VerifiedGenerationQualification` and
+  `VerifiedGenerationActivation` authorities from fresh durable readbacks and
+  live authorities, and adds deterministic zero-network protocol plan projection
+  for the Stage 1 smoke suite and checked-in synthetic editorial corpora.
 - Updates current-state, planning, roadmap, and readme documentation.
-  Activation decisions and active generation bindings are
-  not implemented. No model and runtime combination is qualified.
+  No model and runtime combination is qualified, and no launch or live-use
+  authority is granted.
 
 ## What these artifacts are
 

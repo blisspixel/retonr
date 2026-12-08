@@ -13,8 +13,10 @@ pub(super) struct Snapshot {
     pub candidate: Option<String>,
     pub findings: Vec<String>,
     pub status: String,
-    /// 1-based source line named by the status, when the check located a span.
+    /// 1-based source line named by the status, when the check located a source span.
     pub highlight_line: Option<u32>,
+    /// 1-based candidate line named by the status, when the check located a candidate span.
+    pub candidate_highlight_line: Option<u32>,
     pub directory: Option<DirectoryNavigation>,
 }
 
@@ -59,6 +61,7 @@ pub(super) struct State {
     pub scroll: [u16; 3],
     pub horizontal: [u16; 3],
     pub help: bool,
+    pub help_scroll: u16,
     pub quit: bool,
     pub view: View,
     pub pending: Option<u64>,
@@ -74,6 +77,7 @@ impl Default for State {
             scroll: [0; 3],
             horizontal: [0; 3],
             help: false,
+            help_scroll: 0,
             quit: false,
             view: View::default(),
             pending: None,
@@ -98,37 +102,59 @@ impl State {
             return false;
         }
         self.pending = None;
-        self.scroll = [0; 3];
-        self.horizontal = [0; 3];
         match result {
             Ok(snapshot) => {
+                self.scroll = [0; 3];
+                self.horizontal = [0; 3];
                 self.snapshot = snapshot.bounded();
                 self.loaded = true;
+                if let Some(line) = self.snapshot.highlight_line {
+                    self.scroll[Pane::Source.index()] =
+                        u16::try_from(line.saturating_sub(3)).unwrap_or(u16::MAX);
+                }
+                if let Some(line) = self.snapshot.candidate_highlight_line {
+                    self.scroll[Pane::Candidate.index()] =
+                        u16::try_from(line.saturating_sub(3)).unwrap_or(u16::MAX);
+                }
             }
             Err(message) => {
                 let prefix = if self.loaded {
                     "Reload failed; previous snapshot retained: "
                 } else {
+                    self.scroll = [0; 3];
+                    self.horizontal = [0; 3];
+                    self.snapshot.highlight_line = None;
+                    self.snapshot.candidate_highlight_line = None;
                     "Read failed: "
                 };
                 self.snapshot.status = safe_text(&format!("{prefix}{message}"), 1024, false);
-                self.snapshot.highlight_line = None;
             }
         }
         true
     }
 
     pub fn apply(&mut self, action: Action) -> bool {
-        match action {
-            Action::Quit | Action::Interrupt => self.quit = true,
-            Action::Dismiss => {
-                if self.help {
+        if self.help {
+            match action {
+                Action::Quit | Action::Interrupt => self.quit = true,
+                Action::Dismiss | Action::Help => {
                     self.help = false;
-                } else {
-                    self.quit = true;
+                    self.help_scroll = 0;
                 }
+                Action::Scroll(amount) => {
+                    self.help_scroll = self.help_scroll.saturating_add_signed(amount).min(128);
+                }
+                Action::Home => self.help_scroll = 0,
+                _ => {}
             }
-            Action::Help => self.help = !self.help,
+            return false;
+        }
+        match action {
+            Action::Quit | Action::Interrupt | Action::Dismiss => self.quit = true,
+            Action::Help => {
+                self.help = true;
+                self.help_scroll = 0;
+            }
             Action::ToggleWrap => self.view.wrap = !self.view.wrap,
             Action::ToggleSync => self.view.scroll_locked = !self.view.scroll_locked,
             Action::Next => {
@@ -148,7 +174,7 @@ impl State {
             Action::Scroll(amount) => self.add_scroll(amount),
             Action::Horizontal(amount) if !self.view.wrap => self.add_horizontal(amount),
             Action::Home => self.home(),
-            Action::Reload => return !self.help && self.pending.is_none(),
+            Action::Reload => return self.pending.is_none(),
             Action::Horizontal(_) | Action::Document(_) | Action::Resize | Action::None => {}
         }
         false
@@ -236,6 +262,7 @@ impl Snapshot {
             findings,
             status: safe_text(&self.status, 1024, false),
             highlight_line: self.highlight_line,
+            candidate_highlight_line: self.candidate_highlight_line,
             directory: self.directory,
         }
     }

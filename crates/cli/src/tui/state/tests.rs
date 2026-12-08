@@ -58,6 +58,34 @@ fn operation_identity_rejects_stale_responses_and_concurrent_requests() {
 }
 
 #[test]
+fn failed_reload_retains_scroll_and_highlights_and_help_scroll_exceeds_24() {
+    let mut state = State::default();
+    let initial = state.begin().expect("initial");
+    assert!(state.complete(
+        initial,
+        Ok(Snapshot {
+            highlight_line: Some(10),
+            candidate_highlight_line: Some(12),
+            ..Snapshot::default()
+        })
+    ));
+    state.scroll = [5, 7, 9];
+    state.horizontal = [1, 2, 3];
+    let reload = state.begin().expect("reload");
+    assert!(state.complete(reload, Err("selected document is no longer available")));
+    assert_eq!(state.scroll, [5, 7, 9]);
+    assert_eq!(state.horizontal, [1, 2, 3]);
+    assert_eq!(state.snapshot.highlight_line, Some(10));
+    assert_eq!(state.snapshot.candidate_highlight_line, Some(12));
+
+    state.apply(Action::Help);
+    state.apply(Action::Scroll(40));
+    assert_eq!(state.help_scroll, 40);
+    state.apply(Action::Scroll(200));
+    assert_eq!(state.help_scroll, 128);
+}
+
+#[test]
 fn every_untrusted_preview_is_escaped_and_boundaries_are_utf8_safe() {
     let hostile = "\u{1b}]52;secret\u{7}\r\u{202e}\t";
     let snapshot = Snapshot {
@@ -68,6 +96,7 @@ fn every_untrusted_preview_is_escaped_and_boundaries_are_utf8_safe() {
         findings: vec![hostile.repeat(1000); FINDING_LIMIT + 1],
         status: hostile.into(),
         highlight_line: Some(4),
+        candidate_highlight_line: Some(4),
         directory: None,
     }
     .bounded();

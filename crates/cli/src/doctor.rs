@@ -171,6 +171,10 @@ impl DoctorReport {
         if let Some(active) = &self.repository.active_generation {
             writeln!(text, "active_generation: {}", active.status)
                 .expect("writing to a String cannot fail");
+            if let Some(artifact_id) = &active.artifact_id {
+                writeln!(text, "active_generation_artifact_id: {artifact_id}")
+                    .expect("writing to a String cannot fail");
+            }
         }
         let actions = if self.repository.recovery_actions.is_empty() {
             "none".to_owned()

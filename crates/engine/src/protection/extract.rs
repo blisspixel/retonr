@@ -260,7 +260,7 @@ fn trim_url_end(text: &str, start: usize, mut end: usize) -> usize {
             break;
         };
         let trim = matches!(last, '.' | ',' | ';' | ':' | '!' | '?')
-            || (matches!(last, ')' | ']' | '}') && !span_has_opener(span, last));
+            || (matches!(last, ')' | ']' | '}') && has_unmatched_closer(span, last));
         if !trim {
             break;
         }
@@ -269,13 +269,12 @@ fn trim_url_end(text: &str, start: usize, mut end: usize) -> usize {
     end
 }
 
-fn span_has_opener(span: &str, closer: char) -> bool {
+fn has_unmatched_closer(span: &str, closer: char) -> bool {
     let opener = match closer {
         ')' => '(',
         ']' => '[',
         '}' => '{',
         _ => return false,
     };
-    let without_closer = &span[..span.len() - closer.len_utf8()];
-    without_closer.contains(opener)
+    span.matches(closer).count() > span.matches(opener).count()
 }
