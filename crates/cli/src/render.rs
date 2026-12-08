@@ -27,6 +27,12 @@ pub(crate) fn contains_terminal_effect(value: &str) -> bool {
         .any(|ch| ch == '\n' || must_escape_for_terminal(ch))
 }
 
+/// Returns whether multiline text contains any terminal-affecting character other than LF.
+#[must_use]
+pub(crate) fn contains_multiline_terminal_effect(value: &str) -> bool {
+    value.chars().any(must_escape_for_terminal)
+}
+
 /// Serializes pretty JSON while escaping terminal-affecting Unicode inside strings.
 ///
 /// The additional escapes preserve the decoded JSON values. Applying this to every

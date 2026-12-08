@@ -40,7 +40,7 @@ pub(crate) struct TuiArgs {
     #[arg(long)]
     pub(crate) plain: bool,
     /// Review a bounded directory tree without following links.
-    #[arg(long)]
+    #[arg(short, long)]
     pub(crate) recursive: bool,
     /// Select an exact relative document path within a directory tree (forward slashes).
     #[arg(long, value_name = "RELATIVE_PATH", requires = "recursive")]

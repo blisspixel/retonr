@@ -48,7 +48,12 @@ A lint finding reports `rule_id` (the family), the matched phrase as `evidence`,
 the zero-based `occurrence` of that phrase, a short `message`, and a `span`.
 The span is the phrase: byte `start` and `end`, plus the one-based line and
 byte column of `start`. Text output prints `line N col M` and escapes the
-evidence. JSON includes `rule_id` and `span`.
+evidence. JSON includes `rule_id` and `span`. Run `retonr lint --list-rules`
+(in text or JSON format) to list all 47 deterministic editorial lint rule
+families offline. Single-document and comparative lint strip an optional
+leading UTF-8 BOM to match `inspect` and `check` column offsets and enforce a
+16,384-finding ceiling. Comparative text output prints both `introduced:` and
+`retained:` findings.
 
 Comparison identity stays `rule_id`, `evidence`, and `occurrence`. The span
 locates the phrase.

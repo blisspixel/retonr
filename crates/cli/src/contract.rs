@@ -143,6 +143,9 @@ pub enum CommandName {
     /// Explicit offline removal of selected link parameters.
     #[serde(rename = "links.clean")]
     LinksClean,
+    /// Read-only listing of reviewed link-cleanup rules and signature skips.
+    #[serde(rename = "links.rules")]
+    LinksRules,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -281,11 +284,12 @@ impl ErrorBody {
         }
     }
 
-    /// Attaches a bounded locator that is not document content.
+    /// Attaches a bounded, terminal-safe locator that is not document content.
     #[must_use]
     pub fn with_diagnostic(mut self, diagnostic: &str) -> Self {
+        let escaped = crate::render::escape_inline_for_display(diagnostic);
         let mut bounded = String::new();
-        for character in diagnostic.chars() {
+        for character in escaped.chars() {
             let next = character.len_utf8();
             if bounded.len() + next > 512 {
                 break;

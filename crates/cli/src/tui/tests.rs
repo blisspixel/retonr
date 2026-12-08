@@ -83,6 +83,7 @@ fn plain_review_preserves_safe_preview_and_explicit_candidate_summary_in_both_fo
             findings: vec!["hostile\u{1b}]52;clipboard".into()],
             status: "Candidate accepted".into(),
             highlight_line: None,
+            candidate_highlight_line: None,
             directory: None,
         }),
     );

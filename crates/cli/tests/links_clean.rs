@@ -285,3 +285,74 @@ fn scope_flags_and_refused_inputs_stay_local() {
         .stderr(predicate::str::contains("links clean reads one document"));
     assert_eq!(fs::read_to_string(&source).expect("source"), body);
 }
+
+#[test]
+fn links_rules_trailing_slash_prefix_balanced_parens_bom_and_dry_run_regressions() {
+    let json_rules = binary()
+        .args(["--format", "json", "links", "rules"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: Value = serde_json::from_slice(&json_rules).expect("rules JSON");
+    assert_eq!(parsed["command"], "links.rules");
+    assert_eq!(parsed["result"]["rules_count"], 22);
+    assert_eq!(
+        parsed["result"]["signature_indicators"]
+            .as_array()
+            .expect("indicators")
+            .len(),
+        4
+    );
+
+    binary()
+        .args(["--format", "text", "links", "rules"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("utm_source_chatgpt_com"))
+        .stdout(predicate::str::contains("signed_url_skips: 4"));
+
+    let directory = tempdir().expect("tempdir");
+    let source = directory.path().join("bom_paren.txt");
+    let output = directory.path().join("bom_paren_out.txt");
+    let mut raw = b"\xEF\xBB\xBF".to_vec();
+    raw.extend_from_slice(
+        b"See (https://en.wikipedia.org/wiki/Rust_(programming_language)?utm_source=chatgpt.com) and https://example.com/guide/page?utm_source=chatgpt.com.\n",
+    );
+    fs::write(&source, &raw).expect("write bom paren source");
+
+    binary()
+        .args(["links", "clean", "--path-prefix", "/guide/", "--dry-run"])
+        .arg(&source)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("would remove 1 parameter"))
+        .stdout(predicate::str::contains("would remove line 1 col "));
+
+    binary()
+        .args(["links", "clean", "--path-prefix", "/"])
+        .arg(&source)
+        .args(["-o"])
+        .arg(&output)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("removed 2 parameters"));
+
+    let cleaned = fs::read(&output).expect("read cleaned output");
+    assert!(cleaned.starts_with(b"\xEF\xBB\xBF"), "UTF-8 BOM preserved");
+    assert_eq!(
+        std::str::from_utf8(&cleaned[3..]).expect("utf8"),
+        "See (https://en.wikipedia.org/wiki/Rust_(programming_language)) and https://example.com/guide/page.\n"
+    );
+
+    let invalid = directory.path().join("bad.bin");
+    fs::write(&invalid, [0xFF, 0xFE, 0x00]).expect("write invalid utf8");
+    binary()
+        .args(["--format", "json", "links", "clean"])
+        .arg(&invalid)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("\"code\": \"input_unreadable\""))
+        .stderr(predicate::str::contains("\"input_role\": \"source\""));
+}

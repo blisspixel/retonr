@@ -51,12 +51,11 @@ type EditorialSnapshot = EditorialReview;
 impl Snapshot {
     /// Converts only bounded preview fields through the shared terminal sanitizer.
     pub(super) fn into_presentation(self) -> state::Snapshot {
-        let (source_count, candidate_count, displayed) = match &self.editorial {
-            EditorialSnapshot::Document(findings) => (findings.len(), None, findings.as_slice()),
+        let (source_count, candidate_count) = match &self.editorial {
+            EditorialSnapshot::Document(findings) => (findings.len(), None),
             EditorialSnapshot::Comparison(comparison) => (
                 comparison.source_findings.len(),
                 Some(comparison.candidate_findings.len()),
-                comparison.candidate_findings.as_slice(),
             ),
         };
         let mut findings = vec![format!(
@@ -76,23 +75,44 @@ impl Snapshot {
                 candidate_count.unwrap_or_default()
             ));
         }
-        if let EditorialSnapshot::Comparison(comparison) = &self.editorial {
-            findings.push(format!("Editorial comparison: {} resolved, {} introduced, {} retained. Strict improvement: {}.", comparison.resolved_findings.len(), comparison.introduced_findings.len(), comparison.retained_findings.len(), comparison.is_strict_improvement()));
+        match &self.editorial {
+            EditorialSnapshot::Document(items) => {
+                for finding in crate::lint::findings_in_document_order(items)
+                    .into_iter()
+                    .take(state::FINDING_LIMIT + 1)
+                {
+                    findings.push(format_tui_finding(None, finding));
+                }
+            }
+            EditorialSnapshot::Comparison(comparison) => {
+                findings.push(format!(
+                    "Editorial comparison: {} resolved, {} introduced, {} retained. Strict improvement: {}.",
+                    comparison.resolved_findings.len(),
+                    comparison.introduced_findings.len(),
+                    comparison.retained_findings.len(),
+                    comparison.is_strict_improvement()
+                ));
+                let mut rows = Vec::new();
+                for finding in
+                    crate::lint::findings_in_document_order(&comparison.introduced_findings)
+                {
+                    rows.push(format_tui_finding(Some("introduced"), finding));
+                }
+                for finding in
+                    crate::lint::findings_in_document_order(&comparison.retained_findings)
+                {
+                    rows.push(format_tui_finding(Some("retained"), finding));
+                }
+                for finding in
+                    crate::lint::findings_in_document_order(&comparison.resolved_findings)
+                {
+                    rows.push(format_tui_finding(Some("resolved"), finding));
+                }
+                findings.extend(rows.into_iter().take(state::FINDING_LIMIT + 1));
+            }
         }
-        findings.extend(
-            displayed
-                .iter()
-                .take(state::FINDING_LIMIT + 1)
-                .map(|finding| {
-                    format!(
-                        "{}: {} [evidence: {}]",
-                        prefix(&finding.rule_id, 128),
-                        prefix(&finding.message, 256),
-                        prefix(&finding.evidence, 256)
-                    )
-                }),
-        );
-        let (status, highlight_line) = presented_status(self.check.as_ref());
+        let (status, highlight_line, candidate_highlight_line) =
+            presented_status(self.check.as_ref());
         state::Snapshot {
             source_label: self.source_label,
             candidate_label: self.candidate_label,
@@ -101,15 +121,29 @@ impl Snapshot {
             findings,
             status,
             highlight_line,
+            candidate_highlight_line,
             directory: None,
         }
         .bounded()
     }
 }
 
-fn presented_status(check: Option<&RewriteRecord>) -> (String, Option<u32>) {
+fn format_tui_finding(tag: Option<&str>, finding: &rewrite_app::EditorialFinding) -> String {
+    let location = finding.span.as_ref().map_or_else(String::new, |span| {
+        format!("line {} col {}  ", span.line, span.column)
+    });
+    let prefix_tag = tag.map_or_else(String::new, |label| format!("[{label}] "));
+    format!(
+        "{prefix_tag}{location}{}: {} [evidence: {}]",
+        prefix(&finding.rule_id, 128),
+        prefix(&finding.message, 256),
+        prefix(&finding.evidence, 256)
+    )
+}
+
+fn presented_status(check: Option<&RewriteRecord>) -> (String, Option<u32>, Option<u32>) {
     let Some(record) = check else {
-        return ("inspection".to_owned(), None);
+        return ("inspection".to_owned(), None, None);
     };
     let verdict = match record.status {
         rewrite_types::RewriteStatus::Rewritten => "accepted",
@@ -118,15 +152,21 @@ fn presented_status(check: Option<&RewriteRecord>) -> (String, Option<u32>) {
         | rewrite_types::RewriteStatus::UnchangedNoEligibleContent => "unchanged",
         rewrite_types::RewriteStatus::Failed => "failed",
     };
-    match crate::check::report::first_located_span(record) {
-        Some(span) => (
+    if let Some(span) = crate::check::report::first_located_span(record) {
+        (
             format!(
                 "{verdict}  line {} col {}  {} {}",
                 span.line, span.column, span.kind, span.change
             ),
-            Some(span.line),
-        ),
-        None => (verdict.to_owned(), None),
+            span.source_line,
+            span.candidate_line.or(span.source_line),
+        )
+    } else {
+        let status = record.reason.map_or_else(
+            || verdict.to_owned(),
+            |reason| format!("{verdict}  {}", crate::check::report::reason_name(reason)),
+        );
+        (status, None, None)
     }
 }
 

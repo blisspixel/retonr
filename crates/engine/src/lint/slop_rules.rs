@@ -4,26 +4,21 @@ use std::ops::Range;
 
 use super::collector::FindingCollector;
 
-use super::rules::{RuleCatalog, add_finding, is_inside_quotes};
+use super::rules::{RuleCatalog, add_exact_matches, is_inside_quotes};
 
 pub(crate) fn check_prefabricated_scene_setting(
     text: &str,
     quotes: &[Range<usize>],
     findings: &mut FindingCollector,
 ) {
-    let pattern = "In today's rapidly evolving digital landscape";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::PrefabricatedSceneSetting,
-            pattern,
-            pos,
-            "Prefabricated introductory scene-setting cliche",
-        );
-    }
+    add_exact_matches(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::PrefabricatedSceneSetting,
+        "In today's rapidly evolving digital landscape",
+        "Prefabricated introductory scene-setting cliche",
+    );
     super::patterns::scene_variants(text, quotes, findings);
 }
 
@@ -32,19 +27,14 @@ pub(crate) fn check_contrastive_reframe(
     quotes: &[Range<usize>],
     findings: &mut FindingCollector,
 ) {
-    let pattern = "not merely a formatting tool; it is a catalyst";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::ContrastiveReframe,
-            pattern,
-            pos,
-            "Artificial contrastive reframing",
-        );
-    }
+    add_exact_matches(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::ContrastiveReframe,
+        "not merely a formatting tool; it is a catalyst",
+        "Artificial contrastive reframing",
+    );
     super::patterns::contrastive_variants(text, quotes, findings);
 }
 
@@ -53,19 +43,14 @@ pub(crate) fn check_stacked_tricolon(
     quotes: &[Range<usize>],
     findings: &mut FindingCollector,
 ) {
-    let pattern = "fast, flexible, and future-ready. It informs, inspires, and empowers";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::StackedTricolon,
-            pattern,
-            pos,
-            "Stacked tricolons and parallel list accumulation",
-        );
-    }
+    add_exact_matches(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::StackedTricolon,
+        "fast, flexible, and future-ready. It informs, inspires, and empowers",
+        "Stacked tricolons and parallel list accumulation",
+    );
     super::patterns::tricolon_variants(text, quotes, findings);
 }
 
@@ -74,19 +59,14 @@ pub(crate) fn check_promotional_puffery(
     quotes: &[Range<usize>],
     findings: &mut FindingCollector,
 ) {
-    let pattern = "groundbreaking, game-changing platform unlocks unparalleled productivity";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::PromotionalPuffery,
-            pattern,
-            pos,
-            "Promotional puffery and unsubstantiated superlatives",
-        );
-    }
+    add_exact_matches(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::PromotionalPuffery,
+        "groundbreaking, game-changing platform unlocks unparalleled productivity",
+        "Promotional puffery and unsubstantiated superlatives",
+    );
     super::patterns::puffery_variants(text, quotes, findings);
 }
 
@@ -95,19 +75,14 @@ pub(crate) fn check_ornamental_abstraction(
     quotes: &[Range<usize>],
     findings: &mut FindingCollector,
 ) {
-    let pattern = "delve into the rich tapestry of a multifaceted landscape";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::OrnamentalAbstraction,
-            pattern,
-            pos,
-            "Ornamental metaphorical abstraction",
-        );
-    }
+    add_exact_matches(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::OrnamentalAbstraction,
+        "delve into the rich tapestry of a multifaceted landscape",
+        "Ornamental metaphorical abstraction",
+    );
     super::patterns::ornamental_variants(text, quotes, findings);
 }
 
@@ -116,19 +91,14 @@ pub(crate) fn check_reader_segmentation(
     quotes: &[Range<usize>],
     findings: &mut FindingCollector,
 ) {
-    let pattern = "Whether you're a seasoned professional or just starting out";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::ReaderSegmentation,
-            pattern,
-            pos,
-            "Formulaic reader segmentation cliche",
-        );
-    }
+    add_exact_matches(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::ReaderSegmentation,
+        "Whether you're a seasoned professional or just starting out",
+        "Formulaic reader segmentation cliche",
+    );
     super::patterns::reader_variants(text, quotes, findings);
 }
 
@@ -137,19 +107,14 @@ pub(crate) fn check_performative_question_answer(
     quotes: &[Range<usize>],
     findings: &mut FindingCollector,
 ) {
-    let pattern = "The result? A seamless, robust, and intuitive experience";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::PerformativeQuestionAnswer,
-            pattern,
-            pos,
-            "Performative rhetorical question-and-answer pair",
-        );
-    }
+    add_exact_matches(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::PerformativeQuestionAnswer,
+        "The result? A seamless, robust, and intuitive experience",
+        "Performative rhetorical question-and-answer pair",
+    );
     super::patterns::question_variants(text, quotes, findings);
 }
 
@@ -158,19 +123,14 @@ pub(crate) fn check_empty_significance(
     quotes: &[Range<usize>],
     findings: &mut FindingCollector,
 ) {
-    let pattern = "represents a pivotal step forward and marks a significant milestone";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::EmptySignificance,
-            pattern,
-            pos,
-            "Empty claim of historic significance",
-        );
-    }
+    add_exact_matches(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::EmptySignificance,
+        "represents a pivotal step forward and marks a significant milestone",
+        "Empty claim of historic significance",
+    );
     super::patterns::significance_variants(text, quotes, findings);
 }
 
@@ -217,19 +177,14 @@ pub(crate) fn check_generic_positive_close(
     quotes: &[Range<usize>],
     findings: &mut FindingCollector,
 ) {
-    let pattern = "The possibilities are endless, and the future is bright";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::GenericPositiveClose,
-            pattern,
-            pos,
-            "Ungrounded generic optimistic ending",
-        );
-    }
+    add_exact_matches(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::GenericPositiveClose,
+        "The possibilities are endless, and the future is bright",
+        "Ungrounded generic optimistic ending",
+    );
     super::patterns::close_variants(text, quotes, findings);
 }
 
@@ -276,18 +231,13 @@ pub(crate) fn check_performative_collaboration(
     quotes: &[Range<usize>],
     findings: &mut FindingCollector,
 ) {
-    let pattern = "Let's embark on this journey together and unlock the power";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::PerformativeCollaboration,
-            pattern,
-            pos,
-            "Performative invitation to embark on a journey",
-        );
-    }
+    add_exact_matches(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::PerformativeCollaboration,
+        "Let's embark on this journey together and unlock the power",
+        "Performative invitation to embark on a journey",
+    );
     super::patterns::collaboration_variants(text, quotes, findings);
 }

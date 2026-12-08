@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use super::collector::FindingCollector;
 
-use super::rules::{RuleCatalog, add_finding, is_inside_quotes};
+use super::rules::{RuleCatalog, add_exact_matches, is_inside_quotes, push_finding};
 
 pub(crate) fn check_conversational_residue(
     text: &str,
@@ -13,33 +13,25 @@ pub(crate) fn check_conversational_residue(
 ) {
     let openings = ["Certainly!"];
     for opening in openings {
-        if let Some(pos) = text.find(opening)
-            && !is_inside_quotes(pos, pos + opening.len(), quotes)
-        {
-            add_finding(
-                findings,
-                text,
-                RuleCatalog::ConversationalResidue,
-                opening,
-                pos,
-                "Conversational residue opening",
-            );
-        }
+        add_exact_matches(
+            text,
+            quotes,
+            findings,
+            RuleCatalog::ConversationalResidue,
+            opening,
+            "Conversational residue opening",
+        );
     }
     let closings = ["Let me know if you would like more detail."];
     for closing in closings {
-        if let Some(pos) = text.find(closing)
-            && !is_inside_quotes(pos, pos + closing.len(), quotes)
-        {
-            add_finding(
-                findings,
-                text,
-                RuleCatalog::ConversationalResidue,
-                closing,
-                pos,
-                "Conversational residue closing",
-            );
-        }
+        add_exact_matches(
+            text,
+            quotes,
+            findings,
+            RuleCatalog::ConversationalResidue,
+            closing,
+            "Conversational residue closing",
+        );
     }
 }
 
@@ -48,19 +40,14 @@ pub(crate) fn check_throat_clearing(
     quotes: &[Range<usize>],
     findings: &mut FindingCollector,
 ) {
-    let pattern = "It is important to note that";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::ThroatClearing,
-            pattern,
-            pos,
-            "Non-substantive throat-clearing preamble",
-        );
-    }
+    add_exact_matches(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::ThroatClearing,
+        "It is important to note that",
+        "Non-substantive throat-clearing preamble",
+    );
     super::patterns::throat_variants(text, quotes, findings);
 }
 
@@ -69,19 +56,14 @@ pub(crate) fn check_canned_transition(
     quotes: &[Range<usize>],
     findings: &mut FindingCollector,
 ) {
-    let pattern = "That said,";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::CannedTransition,
-            pattern,
-            pos,
-            "Canned conversational transition",
-        );
-    }
+    add_exact_matches(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::CannedTransition,
+        "That said,",
+        "Canned conversational transition",
+    );
     super::patterns::canned_variants(text, quotes, findings);
 }
 
@@ -98,19 +80,14 @@ pub(crate) fn check_vague_attribution(
     quotes: &[Range<usize>],
     findings: &mut FindingCollector,
 ) {
-    let pattern = "Experts agree";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::VagueAttribution,
-            pattern,
-            pos,
-            "Vague or unreferenced attribution formula",
-        );
-    }
+    add_exact_matches(
+        text,
+        quotes,
+        findings,
+        RuleCatalog::VagueAttribution,
+        "Experts agree",
+        "Vague or unreferenced attribution formula",
+    );
     super::patterns::attribution_variants(text, quotes, findings);
 }
 
@@ -120,18 +97,23 @@ pub(crate) fn check_redundant_qualifier(
     findings: &mut FindingCollector,
 ) {
     let pattern = "completely unanimous";
-    if let Some(pos) = text.find(pattern)
-        && !is_inside_quotes(pos, pos + pattern.len(), quotes)
-        && !is_definitional_context(text, pos, pos + pattern.len())
-    {
-        add_finding(
-            findings,
-            text,
-            RuleCatalog::RedundantQualifier,
-            pattern,
-            pos,
-            "Redundant modifying qualifier",
-        );
+    for (occurrence, (pos, _)) in text.match_indices(pattern).enumerate() {
+        if findings.exceeded() {
+            return;
+        }
+        if !is_inside_quotes(pos, pos + pattern.len(), quotes)
+            && !is_definitional_context(text, pos, pos + pattern.len())
+        {
+            push_finding(
+                findings,
+                text,
+                RuleCatalog::RedundantQualifier,
+                pattern,
+                pos,
+                u16::try_from(occurrence).unwrap_or(u16::MAX),
+                "Redundant modifying qualifier",
+            );
+        }
     }
     super::patterns::qualifier_variants(text, quotes, findings);
 }

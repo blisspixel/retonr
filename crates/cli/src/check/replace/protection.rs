@@ -64,7 +64,7 @@ impl Protection {
                 .open(path)
                 .map_err(|error| {
                     if error.kind() == std::io::ErrorKind::AlreadyExists {
-                        RunFailure::output_exists_for(command)
+                        RunFailure::output_exists_at(command, path)
                     } else {
                         RunFailure::operational(command)
                     }

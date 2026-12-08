@@ -217,7 +217,9 @@ fn rejects_duplicate_stdin_streams() {
         .args(["--format", "text", "lint", "-", "--candidate", "-"])
         .assert()
         .code(2)
-        .stderr(predicate::str::contains("command input is invalid"));
+        .stderr(predicate::str::contains(
+            "source and candidate cannot both read standard input",
+        ));
 }
 
 fn folder_result(path: &std::path::Path, recursive: bool) -> serde_json::Value {
@@ -576,4 +578,57 @@ fn missing_lint_inputs_name_the_unreadable_side_and_path() {
         .stderr(predicate::str::contains("\"code\": \"input_unreadable\""))
         .stderr(predicate::str::contains("\"diagnostic\":"))
         .stderr(predicate::str::contains("missing_source.txt"));
+}
+
+#[test]
+fn lint_list_rules_bom_and_retained_comparative_regressions() {
+    let json_output = Command::cargo_bin("retonr")
+        .expect("compiled retonr binary")
+        .args(["--format", "json", "lint", "--list-rules"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let catalog: serde_json::Value = serde_json::from_slice(&json_output).expect("valid JSON");
+    assert_eq!(catalog["command"], "lint");
+    assert_eq!(catalog["result"]["rules_count"], 47);
+
+    Command::cargo_bin("retonr")
+        .expect("compiled retonr binary")
+        .args(["--format", "text", "lint", "--list-rules"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("editorial_lint_rules: 47"))
+        .stdout(predicate::str::contains("conversational_residue"));
+
+    let directory = tempdir().expect("tempdir");
+    let bom_file = directory.path().join("bom.txt");
+    fs::write(
+        &bom_file,
+        b"\xEF\xBB\xBFCertainly! \"That said,\" is quoted. That said, the unquoted phrase still matches.\n",
+    )
+    .expect("write bom fixture");
+
+    Command::cargo_bin("retonr")
+        .expect("compiled retonr binary")
+        .args(["--format", "text", "lint"])
+        .arg(&bom_file)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "line 1 col 1  conversational_residue",
+        ))
+        .stdout(predicate::str::contains("canned_transition"));
+
+    Command::cargo_bin("retonr")
+        .expect("compiled retonr binary")
+        .args(["--format", "text", "lint"])
+        .arg(&bom_file)
+        .arg("--candidate")
+        .arg(&bom_file)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("retained:"))
+        .stdout(predicate::str::contains("conversational_residue"));
 }

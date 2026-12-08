@@ -3,6 +3,7 @@
 use std::{
     fmt::Write as _,
     io::{self, Write},
+    path::Path,
     process::ExitCode,
 };
 
@@ -21,15 +22,22 @@ use crate::{
 const MAXIMUM_TOTAL_BYTES: usize = 64 * 1024 * 1024;
 const MAXIMUM_FINDINGS: usize = 16_384;
 
-pub(super) fn run(request: &LintRequest, format: ReportFormat) -> Result<ExitCode, RunFailure> {
+pub(super) fn run(
+    source: &Path,
+    request: &LintRequest,
+    format: ReportFormat,
+) -> Result<ExitCode, RunFailure> {
     if request.candidate.is_some() {
-        return Err(RunFailure::usage_for(CommandName::Lint));
+        return Err(RunFailure::usage_with(
+            CommandName::Lint,
+            "--candidate is supported only for single-document lint",
+        ));
     }
     let cancellation = CancellationToken::new();
     let signal_cancellation = cancellation.clone();
     ctrlc::try_set_handler(move || signal_cancellation.cancel())
         .map_err(|_| RunFailure::operational(CommandName::Lint))?;
-    let report = build_report(request, &cancellation)?;
+    let report = build_report(source, request, &cancellation)?;
     let bytes = match format {
         ReportFormat::Json => {
             let mut bytes = to_safe_pretty_json(&SuccessEnvelope::new(CommandName::Lint, &report))
@@ -55,15 +63,12 @@ pub(super) fn run(request: &LintRequest, format: ReportFormat) -> Result<ExitCod
 }
 
 fn build_report(
+    source: &Path,
     request: &LintRequest,
     cancellation: &CancellationToken,
 ) -> Result<DirectoryLintReport, RunFailure> {
-    let discovery = discover_cancellable(
-        &request.source,
-        request.recursive,
-        CommandName::Lint,
-        cancellation,
-    )?;
+    let discovery =
+        discover_cancellable(source, request.recursive, CommandName::Lint, cancellation)?;
     let mut skipped = discovery.skipped;
     let mut documents = Vec::new();
     let mut findings_count = 0;
@@ -79,21 +84,22 @@ fn build_report(
             });
             continue;
         }
-        let path = request.source.join(&document.relative_path);
-        let metadata = std::fs::symlink_metadata(&path)
-            .map_err(|error| RunFailure::lint_read_at(InputRole::Source, &path, &error))?;
-        if metadata.file_type().is_symlink() || !metadata.is_file() {
-            return Err(RunFailure::concurrent_modification(CommandName::Lint));
-        }
+        let path = source.join(&document.relative_path);
         let remaining = MAXIMUM_TOTAL_BYTES
             .saturating_sub(total_bytes)
             .min(MAX_CANDIDATE_CHECK_BYTES);
         let bytes = crate::file_input::read_directory_bounded(
-            &request.source,
+            source,
             std::path::Path::new(&document.relative_path),
             remaining,
         )
-        .map_err(|error| RunFailure::lint_read_at(InputRole::Source, &path, &error))?;
+        .map_err(|error| {
+            if error.kind() == io::ErrorKind::InvalidInput {
+                RunFailure::concurrent_modification(CommandName::Lint)
+            } else {
+                RunFailure::lint_read_at(InputRole::Source, &path, &error)
+            }
+        })?;
         total_bytes = check_budget(total_bytes, bytes.len(), MAXIMUM_TOTAL_BYTES)?;
         if Digest::sha256(&bytes).as_str() != document.digest {
             return Err(RunFailure::concurrent_modification(CommandName::Lint));
@@ -101,7 +107,7 @@ fn build_report(
         let text = String::from_utf8(bytes)
             .map_err(|_| RunFailure::invalid_utf8(CommandName::Lint, InputRole::Source, &path))?;
         let findings = lint_document(
-            &text,
+            super::strip_utf8_bom(&text),
             MAXIMUM_FINDINGS.saturating_sub(findings_count),
             cancellation,
             || {},
@@ -265,19 +271,20 @@ mod tests {
         std::fs::write(root.path().join("a.txt"), &text).expect("first");
         std::fs::write(root.path().join("b.txt"), &text).expect("second");
         let request = LintRequest {
-            source: root.path().into(),
+            source: Some(root.path().to_path_buf()),
+            list_rules: false,
             recursive: true,
             candidate: None,
             fail_on_findings: false,
             color: crate::presentation::ColorChoice::Never,
         };
-        let report =
-            build_report(&request, &CancellationToken::new()).expect("exact combined ceiling");
+        let report = build_report(root.path(), &request, &CancellationToken::new())
+            .expect("exact combined ceiling");
         assert_eq!(report.findings_count, MAXIMUM_FINDINGS);
         assert_eq!(report.documents.len(), 2);
         std::fs::write(root.path().join("c.txt"), "Certainly! One extra.")
             .expect("one excess finding");
-        let failure = build_report(&request, &CancellationToken::new())
+        let failure = build_report(root.path(), &request, &CancellationToken::new())
             .err()
             .expect("no partial report");
         assert_eq!(failure.body, aggregate_limit().body);
@@ -313,13 +320,14 @@ mod tests {
         let cancellation = CancellationToken::new();
         cancellation.cancel();
         let request = LintRequest {
-            source: root.path().to_path_buf(),
+            source: Some(root.path().to_path_buf()),
+            list_rules: false,
             recursive: true,
             candidate: None,
             fail_on_findings: false,
             color: crate::presentation::ColorChoice::Never,
         };
-        let Err(failure) = build_report(&request, &cancellation) else {
+        let Err(failure) = build_report(root.path(), &request, &cancellation) else {
             panic!("cancelled lint must refuse")
         };
         assert_eq!(

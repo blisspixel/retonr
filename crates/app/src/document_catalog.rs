@@ -269,18 +269,17 @@ fn walk_cancellable(
                     path,
                 } => {
                     let remaining_bytes = maximum_bytes.saturating_sub(inspected_bytes);
+                    let file_limit = remaining_bytes.min(crate::MAX_CANDIDATE_CHECK_BYTES);
                     let metadata =
                         fs::symlink_metadata(&path).map_err(DocumentCatalogError::Input)?;
-                    if metadata.len() > remaining_bytes as u64 {
+                    if metadata.len() > file_limit as u64 {
                         return Err(DocumentCatalogError::ResourceLimitExceeded);
                     }
                     let relative = path
                         .strip_prefix(directory)
                         .map_err(|_| DocumentCatalogError::InvalidPath)?;
                     let bytes = crate::document_input::read_directory_bounded(
-                        directory,
-                        relative,
-                        remaining_bytes.min(crate::MAX_CANDIDATE_CHECK_BYTES),
+                        directory, relative, file_limit,
                     )
                     .map_err(DocumentCatalogError::Input)?;
                     let observation =

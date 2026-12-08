@@ -148,11 +148,31 @@ impl TextPoint {
         if byte_index > text.len() || !text.is_char_boundary(byte_index) {
             return None;
         }
-        let prefix = &text[..byte_index];
-        let line = u32::try_from(prefix.bytes().filter(|byte| *byte == b'\n').count())
-            .ok()?
-            .checked_add(1)?;
-        let line_start = prefix.rfind('\n').map_or(0, |index| index + 1);
+        let bytes = &text.as_bytes()[..byte_index];
+        let mut line = 1_u32;
+        let mut line_start = 0_usize;
+        let mut index = 0_usize;
+        while index < bytes.len() {
+            match bytes[index] {
+                b'\n' => {
+                    line = line.checked_add(1)?;
+                    index += 1;
+                    line_start = index;
+                }
+                b'\r' => {
+                    line = line.checked_add(1)?;
+                    if bytes.get(index + 1) == Some(&b'\n') {
+                        index += 2;
+                    } else {
+                        index += 1;
+                    }
+                    line_start = index;
+                }
+                _ => {
+                    index += 1;
+                }
+            }
+        }
         let column = u32::try_from(byte_index - line_start)
             .ok()?
             .checked_add(1)?;

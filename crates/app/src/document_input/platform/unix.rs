@@ -84,7 +84,11 @@ pub(crate) fn is_indirect(metadata: &Metadata) -> bool {
     clippy::unnecessary_wraps,
     reason = "Windows path state requires opening and querying a handle"
 )]
-pub(crate) fn path_state(_path: &Path, metadata: &Metadata) -> io::Result<FileState> {
+pub(crate) fn path_state(
+    _path: &Path,
+    metadata: &Metadata,
+    _direct: bool,
+) -> io::Result<FileState> {
     Ok(FileState {
         identity: (metadata.dev(), metadata.ino()),
         length: metadata.len(),

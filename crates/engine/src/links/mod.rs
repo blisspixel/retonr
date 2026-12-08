@@ -102,6 +102,75 @@ pub struct LinkCleanReport {
     pub skips: Vec<LinkSkip>,
 }
 
+/// Reviewed rule entry exposed for offline self-discovery.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct LinkRuleCatalogEntry {
+    /// Stable rule identifier printed in reports.
+    pub id: &'static str,
+    /// Cleanup flag or group label (`default`, `--campaign`, `--tracking`, `--source-chatgpt`, `--sz-32`).
+    pub group: &'static str,
+    /// Exact top-level query key.
+    pub key: &'static str,
+    /// Exact query value, or `None` when any value for `key` matches.
+    pub value: Option<&'static str>,
+    /// Whether `retonr inspect` lists this rule.
+    pub listed_on_inspect: bool,
+    /// Review date (`YYYY-MM-DD`).
+    pub reviewed: &'static str,
+}
+
+/// Supported signed-URL skip indicator exposed for offline self-discovery.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SignatureIndicatorEntry {
+    /// Redacted skip reason (`signed_query`).
+    pub reason: &'static str,
+    /// Exact query keys that must all be present to trigger the skip.
+    pub keys: &'static [&'static str],
+    /// Brief description of the signing scheme.
+    pub source: &'static str,
+    /// Review date (`YYYY-MM-DD`).
+    pub reviewed: &'static str,
+}
+
+/// Returns the reviewed link-cleanup catalog entries in catalog order.
+#[must_use]
+pub fn link_rule_catalog() -> Vec<LinkRuleCatalogEntry> {
+    rules::LINK_RULES
+        .iter()
+        .map(|rule| {
+            let (group, listed_on_inspect) = match rule.group {
+                rules::LinkRuleGroup::Attribution => ("default", true),
+                rules::LinkRuleGroup::Campaign => ("--campaign", true),
+                rules::LinkRuleGroup::Tracking => ("--tracking", true),
+                rules::LinkRuleGroup::ReviewedSource => ("--source-chatgpt", false),
+                rules::LinkRuleGroup::ReviewedSize => ("--sz-32", false),
+            };
+            LinkRuleCatalogEntry {
+                id: rule.id,
+                group,
+                key: rule.key,
+                value: rule.value,
+                listed_on_inspect,
+                reviewed: rule.reviewed,
+            }
+        })
+        .collect()
+}
+
+/// Returns the supported signed-URL skip indicators in catalog order.
+#[must_use]
+pub fn signed_query_indicators() -> Vec<SignatureIndicatorEntry> {
+    rules::SIGNATURE_INDICATORS
+        .iter()
+        .map(|indicator| SignatureIndicatorEntry {
+            reason: indicator.reason,
+            keys: indicator.keys,
+            source: indicator.source,
+            reviewed: indicator.reviewed,
+        })
+        .collect()
+}
+
 /// Link inventory or cleanup could not finish inside the protection ceilings.
 #[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
 pub enum LinkError {
@@ -121,9 +190,14 @@ pub enum LinkError {
 /// Returns [`LinkError::ResourceLimit`] when URL extraction exceeds its ceiling.
 pub fn inventory_links(text: &str) -> Result<LinkInventory, LinkError> {
     let ranges = url_ranges(text)?;
+    let lines = query::LineIndex::new(text);
     let mut parameters = Vec::new();
     for (start, end) in &ranges {
-        parameters.extend(query::listed_parameters(text, *start, &text[*start..*end]));
+        parameters.extend(query::listed_parameters(
+            &lines,
+            *start,
+            &text[*start..*end],
+        ));
     }
     Ok(LinkInventory {
         http_url_count: url_count(ranges.len())?,
@@ -146,14 +220,15 @@ pub fn clean_links(
     scope: LinkCleanScope<'_>,
 ) -> Result<LinkCleanReport, LinkError> {
     let ranges = url_ranges(text)?;
+    let lines = query::LineIndex::new(text);
     let mut output = String::with_capacity(text.len());
     let mut removals = Vec::new();
     let mut skips = Vec::new();
     let mut cursor = 0;
     for (start, end) in &ranges {
         output.push_str(&text[cursor..*start]);
-        let edit = query::edit_url(text, *start, &text[*start..*end], groups, scope);
-        push_edit(&mut output, &mut removals, &mut skips, text, *start, edit);
+        let edit = query::edit_url(&lines, *start, &text[*start..*end], groups, scope);
+        push_edit(&mut output, &mut removals, &mut skips, &lines, *start, edit);
         cursor = *end;
     }
     output.push_str(&text[cursor..]);
@@ -169,14 +244,15 @@ fn push_edit(
     output: &mut String,
     removals: &mut Vec<LinkParameter>,
     skips: &mut Vec<LinkSkip>,
-    document: &str,
+    lines: &query::LineIndex,
     url_start: usize,
     edit: UrlEdit,
 ) {
     output.push_str(&edit.replacement);
     removals.extend(edit.removals);
     if edit.skipped {
-        let point = rewrite_types::TextPoint::from_byte_index(document, url_start)
+        let point = lines
+            .point(url_start)
             .expect("url start is a char boundary");
         skips.push(LinkSkip {
             line: point.line,

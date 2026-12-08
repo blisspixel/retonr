@@ -15,7 +15,7 @@ use crate::presentation;
 pub(super) const READ_ONLY_NOTICE: &str = "Read-only; local generation unavailable in this view.";
 
 const FOOTER_HINT: &str = "Tab pane | s sync | w wrap | r reload | ? help | q quit";
-const FOLDER_HINT: &str = "[ ] doc | s sync | w wrap | r reload | ? help | q quit";
+const FOLDER_HINT: &str = "Tab | [ ] doc | s sync | w wrap | r reload | ? help | q quit";
 
 const HELP: &str = "\
 Read-only source and supplied candidate review.\n\
@@ -98,7 +98,7 @@ pub(super) fn draw(frame: &mut Frame<'_>, state: &State) {
         rows[2],
     );
     if state.help {
-        help(frame, area);
+        help(frame, area, state.help_scroll);
     }
 }
 
@@ -140,7 +140,13 @@ fn header(state: &State) -> String {
         }
         None => "retonr: experimental read-only review".to_owned(),
     };
-    format!("{title}\n{READ_ONLY_NOTICE}")
+    let wrap = if state.view.wrap { "on" } else { "off" };
+    let sync = if state.view.scroll_locked {
+        "on"
+    } else {
+        "off"
+    };
+    format!("{title}  [wrap:{wrap} sync:{sync}]\n{READ_ONLY_NOTICE}")
 }
 
 fn status_line(status: &str) -> Line<'static> {
@@ -189,19 +195,26 @@ fn render_pane(
         .title_style(border);
     let highlight = match pane {
         Pane::Findings => None,
-        Pane::Source | Pane::Candidate => state.snapshot.highlight_line,
+        Pane::Source => state.snapshot.highlight_line,
+        Pane::Candidate => state.snapshot.candidate_highlight_line,
     };
     let inner = usize::from(area.width.saturating_sub(2));
     let lines = pane_lines(text, inner, state.view.wrap, highlight);
+    let inner_height = usize::from(area.height.saturating_sub(2));
+    let max_vertical = u16::try_from(lines.len().saturating_sub(inner_height)).unwrap_or(u16::MAX);
+    let vertical = state.scroll[pane.index()].min(max_vertical);
     let horizontal = if state.view.wrap {
         0
     } else {
-        state.horizontal[pane.index()]
+        let max_line_width = lines.iter().map(Line::width).max().unwrap_or(0);
+        let max_horizontal =
+            u16::try_from(max_line_width.saturating_sub(inner)).unwrap_or(u16::MAX);
+        state.horizontal[pane.index()].min(max_horizontal)
     };
     frame.render_widget(
         Paragraph::new(lines)
             .block(block)
-            .scroll((state.scroll[pane.index()], horizontal)),
+            .scroll((vertical, horizontal)),
         area,
     );
 }
@@ -228,7 +241,7 @@ fn pane_lines(text: &str, inner: usize, wrap: bool, highlight: Option<u32>) -> V
     lines
 }
 
-fn help(frame: &mut Frame<'_>, area: Rect) {
+fn help(frame: &mut Frame<'_>, area: Rect, scroll: u16) {
     let popup = Rect::new(
         area.x + 2,
         area.y + 2,
@@ -236,14 +249,20 @@ fn help(frame: &mut Frame<'_>, area: Rect) {
         area.height.saturating_sub(4),
     );
     let inner = usize::from(popup.width.saturating_sub(2));
+    let wrapped = presentation::wrap(HELP, Some(inner));
+    let total_lines = wrapped.lines().count();
+    let inner_height = usize::from(popup.height.saturating_sub(2));
+    let max_scroll = u16::try_from(total_lines.saturating_sub(inner_height)).unwrap_or(u16::MAX);
     frame.render_widget(Clear, popup);
     frame.render_widget(
-        Paragraph::new(presentation::wrap(HELP, Some(inner))).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_style(Style::default().add_modifier(Modifier::DIM))
-                .title("Help"),
-        ),
+        Paragraph::new(wrapped)
+            .scroll((scroll.min(max_scroll), 0))
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().add_modifier(Modifier::DIM))
+                    .title("Help (Up/Down to scroll, Esc to close)"),
+            ),
         popup,
     );
 }

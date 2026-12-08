@@ -378,6 +378,8 @@ pub(crate) fn append_style_lines(text: &mut String, style: &StyleDistance) {
 pub(crate) struct LocatedSpan {
     pub line: u32,
     pub column: u32,
+    pub source_line: Option<u32>,
+    pub candidate_line: Option<u32>,
     pub kind: String,
     pub change: &'static str,
 }
@@ -399,6 +401,8 @@ pub(crate) fn located_spans(record: &RewriteRecord) -> Vec<LocatedSpan> {
                     spans.push(LocatedSpan {
                         line: point.line,
                         column: point.column,
+                        source_line: failure.source.map(|source| source.line),
+                        candidate_line: failure.candidate.map(|candidate| candidate.line),
                         kind: failure.kind.clone(),
                         change: span_change_name(failure.change),
                     });

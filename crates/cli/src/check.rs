@@ -98,8 +98,16 @@ pub(crate) fn run(request: &CheckRequest, format: ReportFormat) -> Result<ExitCo
         .max_change_percent
         .is_some_and(|percent| percent > 100)
     {
-        return Err(RunFailure::usage_for(CommandName::Check));
+        return Err(RunFailure::usage_with(
+            CommandName::Check,
+            "--max-change-pct must be between 0 and 100",
+        ));
     }
+    ensure_distinct_inputs(
+        &request.source,
+        &request.candidate,
+        &request.style_sample_paths,
+    )?;
     let style_samples = load_style_samples(&request.style_sample_paths)?;
     if directory::is_real_directory(&request.source)
         && directory::is_real_directory(&request.candidate)
@@ -107,20 +115,17 @@ pub(crate) fn run(request: &CheckRequest, format: ReportFormat) -> Result<ExitCo
         return directory::run(request, format, style_samples.as_ref());
     }
     if request.traversal.recursive() {
-        return Err(RunFailure::usage_for(CommandName::Check));
+        return Err(RunFailure::usage_with(
+            CommandName::Check,
+            "--recursive requires source and candidate directories",
+        ));
     }
-    let destination = replace::resolve_destination(
-        &request.source,
-        request.output.as_deref(),
-        request.in_place,
-        CommandName::Check,
-    )?;
+    let destination = validate_single_check_destination(request, format)?;
     replace::validate_destination_preflight(
         &destination,
         request.inspection.dry_run,
         CommandName::Check,
     )?;
-    ensure_distinct_inputs(&request.source, &request.candidate)?;
     validate_trace_destination(
         &destination,
         request.inspection.trace.as_deref(),
@@ -182,6 +187,28 @@ pub(crate) fn run(request: &CheckRequest, format: ReportFormat) -> Result<ExitCo
         source_for_diff.as_deref(),
         &result,
     )
+}
+
+fn validate_single_check_destination(
+    request: &CheckRequest,
+    format: ReportFormat,
+) -> Result<replace::Destination, RunFailure> {
+    let destination = replace::resolve_destination(
+        &request.source,
+        request.output.as_deref(),
+        request.in_place,
+        CommandName::Check,
+    )?;
+    if format == ReportFormat::Json
+        && request.inspection.diff
+        && destination_report_target(&destination) == ReportTarget::Diagnostic
+    {
+        return Err(RunFailure::usage_with(
+            CommandName::Check,
+            "--format json cannot be combined with --output - and --diff",
+        ));
+    }
+    Ok(destination)
 }
 
 fn publish_check(
@@ -347,10 +374,23 @@ pub(crate) fn destination_report_target(destination: &replace::Destination) -> R
     }
 }
 
-/// Rejects reading both documents from one standard-input stream.
-fn ensure_distinct_inputs(source: &Path, candidate: &Path) -> Result<(), RunFailure> {
-    if is_standard_stream(source) && is_standard_stream(candidate) {
-        return Err(RunFailure::usage_for(CommandName::Check));
+/// Rejects reading more than one input from the single standard-input stream.
+fn ensure_distinct_inputs(
+    source: &Path,
+    candidate: &Path,
+    style_samples: &[PathBuf],
+) -> Result<(), RunFailure> {
+    let stdin_count = usize::from(is_standard_stream(source))
+        + usize::from(is_standard_stream(candidate))
+        + style_samples
+            .iter()
+            .filter(|path| is_standard_stream(path))
+            .count();
+    if stdin_count > 1 {
+        return Err(RunFailure::usage_with(
+            CommandName::Check,
+            "at most one input may read standard input (-)",
+        ));
     }
     Ok(())
 }

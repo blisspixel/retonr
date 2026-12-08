@@ -5,6 +5,7 @@ use rewrite_types::{EditorialComparison, EditorialFinding};
 mod collector;
 mod conclusion;
 mod density;
+mod descriptions;
 #[cfg(test)]
 mod held_out;
 mod impression;

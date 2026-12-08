@@ -57,58 +57,121 @@ pub fn locate_invisible(text: &str, decode_tags: bool) -> InvisibleInventoryDeta
         decoded_tags_truncated: false,
     };
     let mut run: Option<PendingRun> = None;
-    for (offset, character) in text.char_indices() {
-        let Some(class) = control_class(character) else {
-            finish(run.take(), text, decode_tags, &mut detail);
-            continue;
-        };
-        match run.as_mut() {
-            Some(current) if current.class == class => current.chars.push(character),
-            Some(_) => {
-                finish(run.take(), text, decode_tags, &mut detail);
-                run = Some(PendingRun::new(class, offset, character));
+    let mut line = 1_u32;
+    let mut line_start = 0_usize;
+    let mut chars = text.char_indices().peekable();
+    while let Some((offset, character)) = chars.next() {
+        if let Some(class) = control_class(character) {
+            match run.as_mut() {
+                Some(current) if current.class == class => current.push(character),
+                Some(_) => {
+                    finish(run.take(), decode_tags, &mut detail);
+                    if budgets_exhausted(&detail, decode_tags) {
+                        return detail;
+                    }
+                    run = Some(PendingRun::new(
+                        class,
+                        point_at(line, line_start, offset),
+                        character,
+                    ));
+                }
+                None => {
+                    run = Some(PendingRun::new(
+                        class,
+                        point_at(line, line_start, offset),
+                        character,
+                    ));
+                }
             }
-            None => run = Some(PendingRun::new(class, offset, character)),
+            continue;
+        }
+
+        finish(run.take(), decode_tags, &mut detail);
+        if budgets_exhausted(&detail, decode_tags) {
+            return detail;
+        }
+        if character == '\n' {
+            line = line.saturating_add(1);
+            line_start = offset + 1;
+        } else if character == '\r' {
+            line = line.saturating_add(1);
+            if matches!(chars.peek(), Some(&(_, '\n'))) {
+                let Some((lf_offset, _)) = chars.next() else {
+                    break;
+                };
+                line_start = lf_offset + 1;
+            } else {
+                line_start = offset + 1;
+            }
         }
     }
-    finish(run.take(), text, decode_tags, &mut detail);
+    finish(run.take(), decode_tags, &mut detail);
     detail
+}
+
+const fn budgets_exhausted(detail: &InvisibleInventoryDetail, decode_tags: bool) -> bool {
+    detail.locations_truncated && (!decode_tags || detail.decoded_tags_truncated)
+}
+
+fn point_at(line: u32, line_start: usize, offset: usize) -> TextPoint {
+    let column = u32::try_from(offset.saturating_sub(line_start))
+        .unwrap_or(u32::MAX)
+        .saturating_add(1);
+    TextPoint { line, column }
 }
 
 struct PendingRun {
     class: ControlClass,
-    offset: usize,
-    chars: Vec<char>,
+    point: TextPoint,
+    first: char,
+    last: char,
+    count: usize,
+    ascending: bool,
+    descending: bool,
+    sample: Vec<char>,
 }
 
 impl PendingRun {
-    fn new(class: ControlClass, offset: usize, character: char) -> Self {
+    fn new(class: ControlClass, point: TextPoint, character: char) -> Self {
         Self {
             class,
-            offset,
-            chars: vec![character],
+            point,
+            first: character,
+            last: character,
+            count: 1,
+            ascending: true,
+            descending: true,
+            sample: vec![character],
+        }
+    }
+
+    fn push(&mut self, character: char) {
+        let prev = u32::from(self.last);
+        let next = u32::from(character);
+        if next != prev.saturating_add(1) {
+            self.ascending = false;
+        }
+        if prev != next.saturating_add(1) {
+            self.descending = false;
+        }
+        self.last = character;
+        self.count = self.count.saturating_add(1);
+        if self.sample.len() < MAX_SPAN_FAILURES {
+            self.sample.push(character);
         }
     }
 }
 
-fn finish(
-    run: Option<PendingRun>,
-    text: &str,
-    decode_tags: bool,
-    detail: &mut InvisibleInventoryDetail,
-) {
+fn finish(run: Option<PendingRun>, decode_tags: bool, detail: &mut InvisibleInventoryDetail) {
     let Some(run) = run else {
-        return;
-    };
-    let Some(point) = TextPoint::from_byte_index(text, run.offset) else {
         return;
     };
     if detail.locations.len() < MAX_SPAN_FAILURES {
         detail.locations.push(InvisibleLocation {
             class: run.class.as_str(),
-            line: point.line,
-            column: point.column,
-            code_points: format_code_points(&run.chars),
+            line: run.point.line,
+            column: run.point.column,
+            code_points: format_code_points(&run),
         });
     } else {
         detail.locations_truncated = true;
@@ -118,43 +181,38 @@ fn finish(
     }
     if detail.decoded_tags.len() < MAX_SPAN_FAILURES {
         detail.decoded_tags.push(DecodedTagMapping {
-            line: point.line,
-            column: point.column,
-            ascii: decode_tag_run(&run.chars),
+            line: run.point.line,
+            column: run.point.column,
+            ascii: decode_tag_run(&run),
         });
     } else {
         detail.decoded_tags_truncated = true;
     }
 }
 
-fn format_code_points(chars: &[char]) -> String {
-    let Some(first) = chars.first().copied() else {
+fn format_code_points(run: &PendingRun) -> String {
+    if run.count == 0 {
         return String::new();
-    };
-    if chars.len() == 1 {
-        return format_code_point(first);
     }
-    let codes: Vec<u32> = chars.iter().copied().map(u32::from).collect();
-    let contiguous = codes
-        .windows(2)
-        .all(|pair| pair[1] == pair[0].saturating_add(1))
-        || codes
-            .windows(2)
-            .all(|pair| pair[0] == pair[1].saturating_add(1));
-    if contiguous {
-        let last = codes[codes.len() - 1];
-        return format!("U+{start:04X}..U+{last:04X}", start = u32::from(first));
+    if run.count == 1 {
+        return format_code_point(run.first);
     }
-    let shown = codes.len().min(MAX_SPAN_FAILURES);
+    if run.ascending || run.descending {
+        return format!(
+            "U+{start:04X}..U+{last:04X}",
+            start = u32::from(run.first),
+            last = u32::from(run.last)
+        );
+    }
     let mut encoded = String::new();
-    for (index, code) in codes.iter().take(shown).enumerate() {
+    for (index, character) in run.sample.iter().enumerate() {
         if index > 0 {
             encoded.push(' ');
         }
-        let _ = write!(encoded, "U+{code:04X}");
+        let _ = write!(encoded, "U+{:04X}", u32::from(*character));
     }
-    if shown < codes.len() {
-        let extra = codes.len() - shown;
+    if run.sample.len() < run.count {
+        let extra = run.count - run.sample.len();
         let _ = write!(encoded, " (+{extra})");
     }
     encoded
@@ -164,13 +222,13 @@ fn format_code_point(character: char) -> String {
     format!("U+{code:04X}", code = u32::from(character))
 }
 
-fn decode_tag_run(chars: &[char]) -> String {
+fn decode_tag_run(run: &PendingRun) -> String {
     let mut decoded = String::new();
-    for character in chars.iter().take(MAX_SPAN_FAILURES) {
+    for character in &run.sample {
         decoded.push_str(&decode_tag_character(*character));
     }
-    if chars.len() > MAX_SPAN_FAILURES {
-        let extra = chars.len() - MAX_SPAN_FAILURES;
+    if run.count > run.sample.len() {
+        let extra = run.count - run.sample.len();
         let _ = write!(decoded, " (+{extra})");
     }
     decoded
@@ -251,5 +309,23 @@ mod tests {
         let decoded = locate_invisible(&tags, true);
         assert_eq!(decoded.decoded_tags.len(), 32);
         assert!(decoded.decoded_tags_truncated);
+    }
+
+    #[test]
+    fn dense_invisible_input_stays_linear_and_counts_lone_cr_lines() {
+        let mut dense = String::with_capacity(200_000);
+        for _ in 0..50_000 {
+            dense.push('\u{200b}');
+            dense.push('a');
+        }
+        let located = locate_invisible(&dense, false);
+        assert_eq!(located.locations.len(), 32);
+        assert!(located.locations_truncated);
+
+        let cr_text = "line1\rline2\r\u{200b}line3";
+        let cr_located = locate_invisible(cr_text, false);
+        assert_eq!(cr_located.locations.len(), 1);
+        assert_eq!(cr_located.locations[0].line, 3);
+        assert_eq!(cr_located.locations[0].column, 1);
     }
 }

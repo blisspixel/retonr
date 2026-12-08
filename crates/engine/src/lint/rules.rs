@@ -359,6 +359,32 @@ pub(crate) fn is_inside_quotes(start: usize, end: usize, quotes: &[Range<usize>]
     index > 0 && end <= quotes[index - 1].end
 }
 
+pub(crate) fn add_exact_matches(
+    text: &str,
+    quotes: &[Range<usize>],
+    findings: &mut FindingCollector,
+    rule: RuleCatalog,
+    pattern: &str,
+    message: &str,
+) {
+    for (occurrence, (pos, _)) in text.match_indices(pattern).enumerate() {
+        if findings.exceeded() {
+            return;
+        }
+        if !is_inside_quotes(pos, pos + pattern.len(), quotes) {
+            push_finding(
+                findings,
+                text,
+                rule,
+                pattern,
+                pos,
+                u16::try_from(occurrence).unwrap_or(u16::MAX),
+                message,
+            );
+        }
+    }
+}
+
 pub(crate) fn add_finding(
     findings: &mut FindingCollector,
     text: &str,

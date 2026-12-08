@@ -68,6 +68,7 @@ fn every_untrusted_preview_is_escaped_and_boundaries_are_utf8_safe() {
         findings: vec![hostile.repeat(1000); FINDING_LIMIT + 1],
         status: hostile.into(),
         highlight_line: Some(4),
+        candidate_highlight_line: Some(4),
         directory: None,
     }
     .bounded();

@@ -58,6 +58,7 @@ fn review_with_post_lint(
         .candidate
         .map(|bytes| inspect(bytes, cancellation))
         .transpose()?;
+    let source_lint_text = strip_utf8_bom(&source);
     let (check, editorial) = if let Some((text, _)) = &candidate {
         let result = CandidateCheckService::check_with_cancellation(
             CandidateCheckRequest::new(
@@ -73,13 +74,17 @@ fn review_with_post_lint(
         ensure_active(cancellation)?;
         (
             Some(result.record),
-            EditorialLintService::compare_bounded(&source, text, MAX_DOCUMENT_REVIEW_FINDINGS)
-                .map(EditorialReview::Comparison),
+            EditorialLintService::compare_bounded(
+                source_lint_text,
+                strip_utf8_bom(text),
+                MAX_DOCUMENT_REVIEW_FINDINGS,
+            )
+            .map(EditorialReview::Comparison),
         )
     } else {
         (
             None,
-            EditorialLintService::lint_bounded(&source, MAX_DOCUMENT_REVIEW_FINDINGS)
+            EditorialLintService::lint_bounded(source_lint_text, MAX_DOCUMENT_REVIEW_FINDINGS)
                 .map(EditorialReview::Document),
         )
     };
@@ -110,6 +115,10 @@ fn inspect(
     let text = String::from_utf8(bytes).map_err(|_| DocumentReviewError::UnsupportedEncoding)?;
     ensure_active(cancellation)?;
     Ok((text, inventory))
+}
+
+fn strip_utf8_bom(text: &str) -> &str {
+    text.strip_prefix('\u{FEFF}').unwrap_or(text)
 }
 
 fn ensure_active(cancellation: &CancellationToken) -> Result<(), DocumentReviewError> {

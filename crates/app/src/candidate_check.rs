@@ -178,14 +178,18 @@ impl CandidateCheckService {
         cancellation: &CancellationToken,
         claim_shadow: Option<&dyn ClaimShadowObserver>,
     ) -> Result<CandidateCheckResult, AppError> {
-        let candidate = strip_utf8_bom_prefix(&request.candidate);
-        if candidate.len() > MAX_CANDIDATE_CHECK_BYTES {
+        if request.candidate.len() > MAX_CANDIDATE_CHECK_BYTES {
             return Err(AppError::CandidateTooLarge {
-                actual: candidate.len(),
+                actual: request.candidate.len(),
                 maximum: MAX_CANDIDATE_CHECK_BYTES,
             });
         }
         let parsed = TextAdapter::parse(&request.source)?;
+        let candidate = if parsed.metadata().has_utf8_bom {
+            strip_utf8_bom_prefix(&request.candidate)
+        } else {
+            request.candidate
+        };
         let source_text = parsed
             .document()
             .rewrite_units

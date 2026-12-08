@@ -47,7 +47,7 @@ pub(super) fn inspect_file(
         let bytes = read_input_bounded(source, MAX_CANDIDATE_CHECK_BYTES)
             .map_err(|error| RunFailure::input_read(command, &error))?;
         let (mut report, _) = inventory_report(source, command, &bytes, detail)?;
-        report.attach_http_links(&bytes)?;
+        report.attach_http_links(&bytes, command)?;
         return Ok(report);
     }
     let document = DocumentIntakeService::read(
@@ -58,7 +58,7 @@ pub(super) fn inspect_file(
     .map_err(|error| intake_failure(command, &error))?;
     let mut report = InspectReport::from_observation(source, &document.observation);
     report.attach_invisible_detail(&document.bytes, detail);
-    report.attach_http_links(&document.bytes)?;
+    report.attach_http_links(&document.bytes, command)?;
     Ok(report)
 }
 
@@ -216,12 +216,16 @@ impl InspectReport {
         }
     }
 
-    pub(super) fn attach_http_links(&mut self, bytes: &[u8]) -> Result<(), RunFailure> {
+    pub(super) fn attach_http_links(
+        &mut self,
+        bytes: &[u8],
+        command: CommandName,
+    ) -> Result<(), RunFailure> {
         let Some(text) = inventoried_text(bytes, self.utf8_bom, self.encoding) else {
             self.http_links = Some(HttpLinkReport::not_applicable());
             return Ok(());
         };
-        let inventory = rewrite_app::inventory_links(text).map_err(|_| http_link_limit())?;
+        let inventory = rewrite_app::inventory_links(text).map_err(|_| http_link_limit(command))?;
         self.http_links = Some(HttpLinkReport::inventoried(inventory));
         Ok(())
     }
@@ -357,12 +361,18 @@ impl InspectReport {
         let sidecars = if self.sidecars.present.is_empty() {
             self.sidecars.status.to_owned()
         } else {
-            self.sidecars
+            let listed = self
+                .sidecars
                 .present
                 .iter()
                 .map(|value| escape_inline_for_display(value))
                 .collect::<Vec<_>>()
-                .join(",")
+                .join(",");
+            if self.sidecars.status == "incomplete" {
+                format!("{listed} (incomplete)")
+            } else {
+                listed
+            }
         };
         lines.push(format!("sidecars: {sidecars}"));
         if let Some(links) = &self.http_links {
@@ -459,9 +469,9 @@ fn push_http_links(output: &mut Vec<String>, report: &HttpLinkReport) {
     }
 }
 
-fn http_link_limit() -> RunFailure {
+fn http_link_limit(command: CommandName) -> RunFailure {
     RunFailure {
-        command: CommandName::Inspect,
+        command,
         body: crate::contract::ErrorBody::new(
             crate::contract::ErrorCategory::Compatibility,
             crate::contract::ErrorCode::ResourceLimitExceeded,

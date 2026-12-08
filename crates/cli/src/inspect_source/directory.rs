@@ -172,19 +172,21 @@ fn walk_cancellable(
     let mut documents = Vec::with_capacity(catalog.documents.len());
     for entry in catalog.documents {
         let relative_path = entry.relative_path.as_str().to_owned();
-        let selected = DocumentIntakeService::read(
-            &DocumentSelection::catalog(
-                directory,
-                entry.relative_path.clone(),
-                entry.observation.inventory.digest.clone(),
-            ),
-            MAX_CANDIDATE_CHECK_BYTES,
-            cancellation,
-        )
-        .map_err(|error| intake_failure(command, &error))?;
         let mut report =
             InspectReport::from_observation(&directory.join(&relative_path), &entry.observation);
-        report.attach_http_links(&selected.bytes)?;
+        if command == CommandName::Inspect {
+            let selected = DocumentIntakeService::read(
+                &DocumentSelection::catalog(
+                    directory,
+                    entry.relative_path.clone(),
+                    entry.observation.inventory.digest.clone(),
+                ),
+                MAX_CANDIDATE_CHECK_BYTES,
+                cancellation,
+            )
+            .map_err(|error| intake_failure(command, &error))?;
+            report.attach_http_links(&selected.bytes, command)?;
+        }
         documents.push(DirectoryDocument {
             relative_path,
             report,

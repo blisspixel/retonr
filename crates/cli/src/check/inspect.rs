@@ -106,7 +106,7 @@ fn write_new_file(path: &Path, bytes: &[u8], command: CommandName) -> Result<(),
         .open(path)
         .map_err(|error| {
             if error.kind() == io::ErrorKind::AlreadyExists {
-                RunFailure::output_exists_for(command)
+                RunFailure::output_exists_at(command, path)
             } else {
                 RunFailure::operational(command)
             }
@@ -234,7 +234,34 @@ fn split_display_lines(bytes: &[u8]) -> Vec<&str> {
     if text.is_empty() {
         return Vec::new();
     }
-    text.split('\n').collect()
+    let mut lines = Vec::new();
+    let bytes = text.as_bytes();
+    let mut start = 0_usize;
+    let mut index = 0_usize;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'\n' => {
+                lines.push(&text[start..index]);
+                index += 1;
+                start = index;
+            }
+            b'\r' => {
+                if bytes.get(index + 1) == Some(&b'\n') {
+                    lines.push(&text[start..=index]);
+                    index += 2;
+                } else {
+                    lines.push(&text[start..index]);
+                    index += 1;
+                }
+                start = index;
+            }
+            _ => {
+                index += 1;
+            }
+        }
+    }
+    lines.push(&text[start..]);
+    lines
 }
 
 #[cfg(test)]
@@ -285,6 +312,7 @@ mod tests {
                 crate::contract::ErrorCode::OutputExists,
                 false,
             )
+            .with_diagnostic(&existing.to_string_lossy())
         );
 
         #[cfg(unix)]
@@ -303,6 +331,7 @@ mod tests {
                     crate::contract::ErrorCode::OutputExists,
                     false,
                 )
+                .with_diagnostic(&dangling.to_string_lossy())
             );
         }
     }

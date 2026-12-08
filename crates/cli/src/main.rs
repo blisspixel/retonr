@@ -281,12 +281,14 @@ fn run(cli: Cli) -> Result<ExitCode, (RunFailure, ReportFormat)> {
         }
         Command::Lint {
             source,
+            list_rules,
             recursive,
             candidate,
             fail_on_findings,
         } => lint::run(
             &lint::LintRequest {
                 source,
+                list_rules,
                 recursive,
                 candidate,
                 fail_on_findings,
@@ -311,7 +313,17 @@ fn write_model_report(
             bytes.push(b'\n');
             bytes
         }
-        ReportFormat::Text => output.text.as_bytes().to_vec(),
+        ReportFormat::Text => {
+            if command == CommandName::Inspect {
+                presentation::wrap(
+                    &output.text,
+                    presentation::terminal_width(presentation::stdout_is_terminal()),
+                )
+                .into_bytes()
+            } else {
+                output.text.as_bytes().to_vec()
+            }
+        }
     };
     io::stdout().lock().write_all(&bytes)
 }
@@ -337,15 +349,44 @@ fn write_failure(error: &RunFailure, format: ReportFormat) -> io::Result<()> {
 }
 
 fn requested_format(arguments: &[OsString]) -> ReportFormat {
-    let mut values = arguments.iter().filter_map(|value| value.to_str());
+    let mut values = arguments.iter().skip(1).filter_map(|value| value.to_str());
     while let Some(value) = values.next() {
         if value == "--" {
             break;
         }
+        if matches!(
+            value,
+            "--color"
+                | "-D"
+                | "--data-dir"
+                | "--protect"
+                | "-o"
+                | "--output"
+                | "--trace"
+                | "--receipt"
+                | "--edit-level"
+                | "--max-chars"
+                | "--min-chars"
+                | "--max-expansion-pct"
+                | "--max-lines"
+                | "--max-change-pct"
+                | "--style-sample"
+                | "--candidate"
+                | "--artifact-id"
+                | "--artifact"
+                | "--output-dir"
+                | "--host"
+                | "--path-prefix"
+                | "--document"
+        ) {
+            let _ = values.next();
+            continue;
+        }
         if value == "--format" || value == "-f" {
             return match values.next() {
+                Some("json") => ReportFormat::Json,
                 Some("text") => ReportFormat::Text,
-                _ => ReportFormat::Json,
+                _ => env_format().unwrap_or(ReportFormat::Text),
             };
         }
         if value == "--format=text" || value == "-f=text" || value == "-ftext" {
@@ -374,14 +415,9 @@ fn write_parse_failure(parsed: &usage::ParseFailure, format: ReportFormat) -> io
         "error: {}\nusage: {}\nmore: {}\n",
         parsed.message, parsed.usage, parsed.more
     );
-    if line_has_controls(&line) {
+    if render::contains_multiline_terminal_effect(&line) {
         "error: command input is invalid\nusage: retonr --help\nmore: retonr --help\n"
             .clone_into(&mut line);
     }
     io::stderr().lock().write_all(line.as_bytes())
-}
-
-fn line_has_controls(text: &str) -> bool {
-    text.chars()
-        .any(|character| character.is_control() && character != '\n')
 }

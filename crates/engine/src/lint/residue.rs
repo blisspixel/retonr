@@ -366,7 +366,9 @@ fn fold_char(character: char) -> char {
 }
 
 fn at_line_start(text: &str, index: usize) -> bool {
-    let line_start = text[..index].rfind('\n').map_or(0, |position| position + 1);
+    let line_start = text[..index]
+        .rfind(['\n', '\r'])
+        .map_or(0, |position| position + 1);
     text[line_start..index].chars().all(char::is_whitespace)
 }
 

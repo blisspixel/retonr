@@ -36,6 +36,8 @@ pub(crate) enum LinksAction {
     /// The default removes only the exact pair `utm_source=chatgpt.com`. Other
     /// families stay until their flag is set. The source file is not modified.
     Clean(CleanArgs),
+    /// List the reviewed link-cleanup rules and signed-URL skip indicators.
+    Rules,
 }
 
 /// Arguments for one explicit link cleanup.
@@ -96,7 +98,109 @@ pub(crate) struct CleanArgs {
 pub(crate) fn run(action: &LinksAction, format: ReportFormat) -> Result<ExitCode, RunFailure> {
     match action {
         LinksAction::Clean(args) => clean(args, format),
+        LinksAction::Rules => list_rules(format),
     }
+}
+
+#[derive(Serialize)]
+struct LinkRulesReport {
+    schema_version: u32,
+    catalog_version: u32,
+    rules_count: usize,
+    rules: Vec<LinkRuleRow>,
+    signature_indicators: Vec<SignatureIndicatorRow>,
+}
+
+#[derive(Serialize)]
+struct LinkRuleRow {
+    id: &'static str,
+    group: &'static str,
+    key: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    value: Option<&'static str>,
+    listed_on_inspect: bool,
+    reviewed: &'static str,
+}
+
+#[derive(Serialize)]
+struct SignatureIndicatorRow {
+    reason: &'static str,
+    keys: &'static [&'static str],
+    source: &'static str,
+    reviewed: &'static str,
+}
+
+fn list_rules(format: ReportFormat) -> Result<ExitCode, RunFailure> {
+    let rules: Vec<LinkRuleRow> = rewrite_app::link_rule_catalog()
+        .into_iter()
+        .map(|entry| LinkRuleRow {
+            id: entry.id,
+            group: entry.group,
+            key: entry.key,
+            value: entry.value,
+            listed_on_inspect: entry.listed_on_inspect,
+            reviewed: entry.reviewed,
+        })
+        .collect();
+    let signature_indicators: Vec<SignatureIndicatorRow> = rewrite_app::signed_query_indicators()
+        .into_iter()
+        .map(|entry| SignatureIndicatorRow {
+            reason: entry.reason,
+            keys: entry.keys,
+            source: entry.source,
+            reviewed: entry.reviewed,
+        })
+        .collect();
+    let report = LinkRulesReport {
+        schema_version: 1,
+        catalog_version: LINK_RULE_CATALOG_VERSION,
+        rules_count: rules.len(),
+        rules,
+        signature_indicators,
+    };
+    let bytes = match format {
+        ReportFormat::Json => {
+            let mut bytes = render::to_safe_pretty_json(&SuccessEnvelope::new(
+                CommandName::LinksRules,
+                &report,
+            ))
+            .map_err(|_| RunFailure::operational(CommandName::LinksRules))?;
+            bytes.push(b'\n');
+            bytes
+        }
+        ReportFormat::Text => {
+            let mut lines = vec![
+                format!("catalog_version: {}", report.catalog_version),
+                format!("link_rules: {}", report.rules_count),
+            ];
+            for rule in &report.rules {
+                let target = match rule.value {
+                    Some(value) => format!("{}={value}", rule.key),
+                    None => format!("{}=*", rule.key),
+                };
+                lines.push(format!("  {:<18} {:<24} {}", rule.group, rule.id, target));
+            }
+            lines.push(format!(
+                "signed_url_skips: {}",
+                report.signature_indicators.len()
+            ));
+            for indicator in &report.signature_indicators {
+                lines.push(format!(
+                    "  {}  ({})",
+                    indicator.keys.join(" + "),
+                    indicator.source
+                ));
+            }
+            lines.push(String::new());
+            presentation::wrap(
+                &lines.join("\n"),
+                presentation::terminal_width(presentation::stdout_is_terminal()),
+            )
+            .into_bytes()
+        }
+    };
+    write_bytes(ReportTarget::Data, &bytes)?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn clean(args: &CleanArgs, format: ReportFormat) -> Result<ExitCode, RunFailure> {
@@ -111,15 +215,23 @@ fn clean(args: &CleanArgs, format: ReportFormat) -> Result<ExitCode, RunFailure>
     let signal_cancellation = cancellation.clone();
     ctrlc::try_set_handler(move || signal_cancellation.cancel())
         .map_err(|_| RunFailure::operational(CommandName::LinksClean))?;
-    let text = read_document(&args.source)?;
+    let (has_bom, text) = read_document(&args.source)?;
     let cleaned = clean_links(&text, &selected_groups(args), scope(args))
         .map_err(|LinkError::ResourceLimit| link_limit())?;
     let wrote = !args.dry_run && writes_document(&sink);
     if wrote {
         check::require_not_cancelled(&cancellation, CommandName::LinksClean)?;
+        let output_bytes = if has_bom {
+            let mut with_bom = Vec::with_capacity(3 + cleaned.text.len());
+            with_bom.extend_from_slice(b"\xEF\xBB\xBF");
+            with_bom.extend_from_slice(cleaned.text.as_bytes());
+            with_bom
+        } else {
+            cleaned.text.as_bytes().to_vec()
+        };
         check::emit_document(
             &sink,
-            cleaned.text.as_bytes(),
+            &output_bytes,
             args.raw_terminal,
             args.yes,
             CommandName::LinksClean,
@@ -151,10 +263,21 @@ fn is_directory(source: &Path) -> bool {
             .is_ok_and(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink())
 }
 
-fn read_document(source: &Path) -> Result<String, RunFailure> {
+fn read_document(source: &Path) -> Result<(bool, String), RunFailure> {
     let bytes = read_input_bounded(source, MAX_CANDIDATE_CHECK_BYTES)
         .map_err(|error| RunFailure::input_read(CommandName::LinksClean, &error))?;
-    String::from_utf8(bytes).map_err(|_| invalid_utf8())
+    let text = String::from_utf8(bytes).map_err(|_| {
+        RunFailure::invalid_utf8(
+            CommandName::LinksClean,
+            crate::failure::InputRole::Source,
+            source,
+        )
+    })?;
+    if let Some(stripped) = text.strip_prefix('\u{FEFF}') {
+        Ok((true, stripped.to_owned()))
+    } else {
+        Ok((false, text))
+    }
 }
 
 fn selected_groups(args: &CleanArgs) -> Vec<LinkCleanGroup> {
@@ -236,7 +359,7 @@ fn render_text(report: &CleanReport) -> String {
     ];
     for removal in &report.removals {
         lines.push(format!(
-            "removed line {} col {} rule {} name {}",
+            "{verb} line {} col {} rule {} name {}",
             removal.line, removal.column, removal.rule_id, removal.name
         ));
     }
@@ -325,15 +448,6 @@ fn usage(message: &'static str) -> RunFailure {
         body: ErrorBody::new(ErrorCategory::Usage, ErrorCode::InvalidInvocation, false),
         exit_code: ExitCode::from(EXIT_USAGE),
         message,
-    }
-}
-
-fn invalid_utf8() -> RunFailure {
-    RunFailure {
-        command: CommandName::LinksClean,
-        body: ErrorBody::new(ErrorCategory::Usage, ErrorCode::InputUnreadable, false),
-        exit_code: ExitCode::from(EXIT_USAGE),
-        message: "input text is not a supported UTF-8 document",
     }
 }
 

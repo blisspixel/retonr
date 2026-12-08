@@ -132,7 +132,7 @@ fn write_new_file(path: &Path, bytes: &[u8]) -> Result<(), RunFailure> {
         .open(path)
         .map_err(|error| {
             if error.kind() == io::ErrorKind::AlreadyExists {
-                RunFailure::output_exists_for(CommandName::Check)
+                RunFailure::output_exists_at(CommandName::Check, path)
             } else {
                 RunFailure::operational(CommandName::Check)
             }

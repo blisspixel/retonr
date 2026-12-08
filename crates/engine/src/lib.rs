@@ -46,7 +46,9 @@ pub use generator::{
 };
 pub use links::{
     LINK_RULE_CATALOG_VERSION, LinkCleanGroup, LinkCleanReport, LinkCleanScope, LinkError,
-    LinkInventory, LinkParameter, LinkSkip, SIGNED_QUERY_REASON, clean_links, inventory_links,
+    LinkInventory, LinkParameter, LinkRuleCatalogEntry, LinkSkip, SIGNED_QUERY_REASON,
+    SignatureIndicatorEntry, clean_links, inventory_links, link_rule_catalog,
+    signed_query_indicators,
 };
 pub use policy::validate_rewrite_options;
 pub use protection::{

@@ -253,16 +253,11 @@ fn structure_failures(source: &str, candidate: &str) -> Vec<SpanFailure> {
     let right = newline_events(candidate);
     let shared = left.len().min(right.len());
     for index in 0..shared {
-        if left[index].kind != right[index].kind || left[index].at != right[index].at {
-            let change = if left[index].kind == right[index].kind {
-                SpanChange::Moved
-            } else {
-                SpanChange::Altered
-            };
+        if left[index].kind != right[index].kind {
             return one_structure(
                 source,
                 candidate,
-                change,
+                SpanChange::Altered,
                 Some(left[index].at),
                 Some(right[index].at),
             );
@@ -285,6 +280,17 @@ fn structure_failures(source: &str, candidate: &str) -> Vec<SpanFailure> {
             None,
             Some(right[shared].at),
         );
+    }
+    for index in 0..shared {
+        if left[index].at != right[index].at {
+            return one_structure(
+                source,
+                candidate,
+                SpanChange::Moved,
+                Some(left[index].at),
+                Some(right[index].at),
+            );
+        }
     }
     first_difference(source, candidate).map_or_default(|at| {
         one_structure(source, candidate, SpanChange::Altered, Some(at), Some(at))

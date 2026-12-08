@@ -171,12 +171,17 @@ fn push_wrapped(line: &str, width: usize, out: &mut String) {
 
 fn split_index(line: &str, width: usize) -> usize {
     let mut last_space = None;
+    let mut seen_non_space = false;
     for (count, (index, character)) in line.char_indices().enumerate() {
         if count == width {
             return last_space.unwrap_or(index);
         }
         if character == ' ' {
-            last_space = Some(index);
+            if seen_non_space {
+                last_space = Some(index);
+            }
+        } else {
+            seen_non_space = true;
         }
     }
     line.len()
@@ -336,6 +341,13 @@ mod tests {
             vec!["abcd".to_owned(), "efgh".to_owned(), "ij".to_owned()]
         );
         assert_eq!(wrap_line("short", 0), vec!["short".to_owned()]);
+    }
+
+    #[test]
+    fn wrap_line_preserves_indentation_on_long_tokens_without_blank_lines() {
+        let lines = wrap_line("  https://example.com/very-long-segment", 16);
+        assert_ne!(lines.first().map(String::as_str), Some(""));
+        assert!(lines[0].starts_with("  https://"));
     }
 
     #[test]
