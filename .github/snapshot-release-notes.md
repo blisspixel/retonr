@@ -10,7 +10,8 @@ Milestone 0.2 is still in progress, and no milestone has been released.
 - Bundled SQLite moves to the rusqlite 0.43.0 release, which includes the
   libsqlite3-sys fix for RUSTSEC-2026-0459. cap-primitives 4.0.3 clears
   RUSTSEC-2026-0482, rustix 1.1.6 clears RUSTSEC-2026-0486, and url 2.5.9 clears
-  RUSTSEC-2026-0592. The Rust toolchain pin is 1.100.1. sha2 is 0.11.3 and
+  `RUSTSEC-2026-0592`, and `serde_json` 1.0.157 clears `RUSTSEC-2026-0649` and
+  `RUSTSEC-2026-0650`. The Rust toolchain pin is 1.100.1. sha2 is 0.11.3 and
   clap_mangen is 0.3.4. pin-project-lite is 0.2.19; 0.2.17 was yanked
   because it could accept syntax that bypasses the pin drop guarantee.
   flate2 is 1.1.11, toml is 1.1.6, and winsafe is 0.0.29.
