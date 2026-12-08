@@ -14,13 +14,20 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   line/column parity across `lint`, `links clean`, `check`, and `tui`; rejects
   candidate BOM injection on BOM-less sources; fixes balanced parentheses in
   URL extraction and trailing-slash `--path-prefix` matching; eliminates
-  quadratic scanning in `inspect --locate` and `links`; bounds single-document
-  `lint` memory and escapes Unicode bidi/invisible controls in CLI parse errors
-  and diagnostics; improves `check` structure failure reporting, stdin collision
-  and JSON+diff stream guards, and existing-path diagnostics; hardens Windows
-  reparse-point handle checks; and adds `-r`, `[wrap/sync]` status, document-ordered
-  located findings, per-pane span highlights, scroll clamping, and scrollable
-  help to `retonr tui`.
+  quadratic scanning in `inspect --locate`, `links`, and folded editorial
+  residue lint; bounds single-document `lint` and style-sample measurement
+  memory and escapes Unicode bidi/invisible controls in CLI parse errors and
+  diagnostics; enforces exact zero-change refusal on `--max-change-pct 0`;
+  treats symlinked `.c2pa` and `.xmp` sidecars as incomplete scans; blocks
+  intermediate symlink and non-directory ancestor collisions under directory
+  `rewrite --dry-run --output-dir`; rejects `--trace -` and
+  `--format json -o - --diff` on `check` and `rewrite`; improves `check`
+  structure failure reporting, stdin collision guards, directory
+  `edit_level_requested` text output, `doctor` active artifact id text output,
+  and existing-path diagnostics; hardens Windows reparse-point handle checks;
+  and adds `-r`, `[wrap/sync]` status, document-ordered located findings,
+  per-pane span highlights, scroll clamping, retained scroll/highlights across
+  failed reloads, and scrollable help to `retonr tui`.
 - Bundled SQLite moves to the rusqlite 0.43.0 release, which includes the
   libsqlite3-sys fix for RUSTSEC-2026-0459. cap-primitives 4.0.3 clears
   RUSTSEC-2026-0482, rustix 1.1.6 clears RUSTSEC-2026-0486, and url 2.5.9 clears
@@ -163,7 +170,8 @@ Milestone 0.2 is still in progress, and no milestone has been released.
   Those percentages compare word occurrences. Whitespace is only a separator,
   and a pure reordering measures as no change. `--max-change-pct N` abstains
   with `change_budget_exceeded` when either rounded percentage is greater than
-  N. Without the flag, the share is reported and does not abstain.
+  N, and `--max-change-pct 0` abstains on any edit even when rounded shares are
+  0. Without the flag, the share is reported and does not abstain.
   `--style-sample PATH` reports `style_distance`. That distance is not an
   authorship verdict, and it does not accept or rank a candidate.
 - A text check leads with a verdict, wraps to the terminal, and ends with a

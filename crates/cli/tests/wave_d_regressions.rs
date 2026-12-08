@@ -171,3 +171,96 @@ fn directory_lint_ignores_link_limit_on_linkless_numeric_files_and_tui_accepts_s
         .success()
         .stdout(predicate::str::contains("numbers.txt"));
 }
+
+#[test]
+fn round_two_cli_security_and_ux_regressions() {
+    let directory = tempdir().expect("tempdir");
+    let source = directory.path().join("source.txt");
+    let candidate = directory.path().join("candidate.txt");
+
+    let mut words = vec!["word"; 300];
+    let source_text = format!("{}\n", words.join(" "));
+    words[0] = "Word";
+    let candidate_text = format!("{}\n", words.join(" "));
+    fs::write(&source, &source_text).expect("source");
+    fs::write(&candidate, &candidate_text).expect("candidate");
+
+    // --format json -o - --diff rejected on rewrite
+    binary()
+        .args(["--format", "json", "rewrite"])
+        .arg(&source)
+        .args(["-o", "-", "--diff"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("\"code\": \"invalid_invocation\""));
+
+    // --trace - rejected without creating literal ./-
+    binary()
+        .current_dir(directory.path())
+        .args(["check"])
+        .arg(&source)
+        .arg(&candidate)
+        .args(["--trace", "-"])
+        .assert()
+        .code(2);
+    assert!(!directory.path().join("-").exists());
+
+    // --max-change-pct 0 rejects a 1-of-300-word edit that rounds down to 0%
+    let zero_out = binary()
+        .args(["--format", "json", "check", "--max-change-pct", "0"])
+        .arg(&source)
+        .arg(&candidate)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let zero_json: Value = serde_json::from_slice(&zero_out).expect("json");
+    assert_eq!(zero_json["result"]["status"], "abstained");
+    assert_eq!(zero_json["result"]["reason"], "change_budget_exceeded");
+
+    // Directory check text output includes edit_level_requested
+    let src_dir = directory.path().join("src_dir");
+    let cand_dir = directory.path().join("cand_dir");
+    fs::create_dir(&src_dir).expect("src_dir");
+    fs::create_dir(&cand_dir).expect("cand_dir");
+    fs::write(src_dir.join("note.txt"), "Hello world.\n").expect("note src");
+    fs::write(cand_dir.join("note.txt"), "Hello, world.\n").expect("note cand");
+    binary()
+        .args(["check", "--dry-run", "--edit-level", "voice-pass"])
+        .arg(&src_dir)
+        .arg(&cand_dir)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("edit_level_requested: voice-pass"));
+
+    // Directory rewrite blocks ancestor file collision and rejects --raw-terminal/--yes/--data-dir
+    let nested_src = directory.path().join("nested_src");
+    let nested_out = directory.path().join("nested_out");
+    fs::create_dir_all(nested_src.join("sub")).expect("nested src");
+    fs::create_dir(&nested_out).expect("nested out");
+    fs::write(nested_src.join("sub/doc.txt"), "Hello world.\n").expect("sub doc");
+    fs::write(nested_out.join("sub"), "blocking file").expect("ancestor file");
+    let plan_out = binary()
+        .args(["--format", "json", "rewrite", "--dry-run", "-r"])
+        .arg(&nested_src)
+        .args(["--output-dir"])
+        .arg(&nested_out)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let plan_json: Value = serde_json::from_slice(&plan_out).expect("plan json");
+    assert_eq!(plan_json["result"]["planned_count"], "0");
+    assert_eq!(plan_json["result"]["blocked_count"], "1");
+    assert_eq!(plan_json["result"]["blocked"][0]["reason"], "collision");
+
+    binary()
+        .args(["rewrite", "--dry-run", "--raw-terminal"])
+        .arg(&nested_src)
+        .args(["--output-dir"])
+        .arg(&nested_out)
+        .assert()
+        .code(2);
+}

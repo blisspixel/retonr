@@ -84,6 +84,12 @@ pub(crate) fn write_trace(
 /// `write_trace` still creates the file exclusively because another process
 /// can claim the path after this preflight check.
 pub(crate) fn require_new_trace_path(path: &Path, command: CommandName) -> Result<(), RunFailure> {
+    if super::is_standard_stream(path) {
+        return Err(RunFailure::usage_with(
+            command,
+            "a trace path must be a new file",
+        ));
+    }
     super::replace::require_new_file_path(path, command)
 }
 
@@ -348,6 +354,20 @@ mod tests {
                 crate::contract::ErrorCategory::Operational,
                 crate::contract::ErrorCode::OperationalFailure,
                 true,
+            )
+        );
+    }
+
+    #[test]
+    fn trace_preflight_rejects_standard_stream_dash() {
+        let failure = require_new_trace_path(Path::new("-"), CommandName::Check)
+            .expect_err("standard stream dash must not become a literal file");
+        assert_eq!(
+            failure.body,
+            crate::contract::ErrorBody::new(
+                crate::contract::ErrorCategory::Usage,
+                crate::contract::ErrorCode::InvalidInvocation,
+                false,
             )
         );
     }

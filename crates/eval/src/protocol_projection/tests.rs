@@ -135,3 +135,40 @@ fn rejects_empty_duplicate_and_oversized_editorial_projections() {
         Err(ProtocolProjectionError::TooManyCases)
     );
 }
+
+#[test]
+fn rejects_unsatisfiable_explicit_or_disjoint_reference_protected_terms() {
+    let digest = Digest::sha256(b"test-unsatisfiable-terms");
+    let template = parse_editorial_corpus(EDITORIAL_QUALITY_CORPUS_JSON).expect("quality corpus");
+    let mut base_case = template.cases[0].clone();
+    base_case.id = "custom-missing-explicit".to_owned();
+    base_case.protected_terms = vec!["NotInSourceOrRef".to_owned()];
+    let mut corpus = template.clone();
+    corpus.cases = vec![base_case.clone()];
+    assert_eq!(
+        project_editorial_corpora_suite(digest.clone(), &[corpus]),
+        Err(ProtocolProjectionError::MissingProtectedTerm)
+    );
+
+    let mut disjoint = base_case.clone();
+    disjoint.id = "custom-disjoint-reference".to_owned();
+    disjoint.protected_terms.clear();
+    disjoint.source = "Alpha beta gamma.".to_owned();
+    disjoint.reference_revision = Some("Delta epsilon zeta.".to_owned());
+    let mut corpus = template.clone();
+    corpus.cases = vec![disjoint];
+    assert_eq!(
+        project_editorial_corpora_suite(digest.clone(), &[corpus]),
+        Err(ProtocolProjectionError::MissingProtectedTerm)
+    );
+
+    let mut unicode_case = base_case;
+    unicode_case.id = "custom-unicode-anchor".to_owned();
+    unicode_case.protected_terms.clear();
+    unicode_case.source = "Résumé café naïve.".to_owned();
+    unicode_case.reference_revision = Some("Résumé café updated.".to_owned());
+    let mut corpus = template;
+    corpus.cases = vec![unicode_case];
+    let plan = project_editorial_corpora_suite(digest, &[corpus]).expect("unicode anchor projects");
+    assert_eq!(plan.contracts[0].protected_terms(), &["Résumé".to_owned()]);
+}

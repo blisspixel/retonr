@@ -36,10 +36,10 @@ pub(super) fn check_prose_rules(
         }
         emit_family(text, quotes, findings, family);
     }
-    if excluded != Some(RuleCatalog::BulletLabelTautology) {
+    if excluded != Some(RuleCatalog::BulletLabelTautology) && !findings.exceeded() {
         emit_bullet_tautology(text, quotes, findings);
     }
-    if excluded != Some(RuleCatalog::EmptySignificance) {
+    if excluded != Some(RuleCatalog::EmptySignificance) && !findings.exceeded() {
         emit_trailing_importance(text, quotes, findings);
     }
 }
@@ -255,7 +255,7 @@ const TRAILING_IMPORTANCE: &[&str] = &[
 fn emit_trailing_importance(text: &str, quotes: &[Range<usize>], findings: &mut FindingCollector) {
     let mut ordinals = ExactOrdinals::new();
     let mut index = 0;
-    while index < text.len() {
+    while index < text.len() && !findings.exceeded() {
         let Some(end) = trailing_importance_at(text, index) else {
             index += next_char_len(text, index);
             continue;
@@ -279,6 +279,9 @@ fn emit_trailing_importance(text: &str, quotes: &[Range<usize>], findings: &mut 
                 occurrence,
                 "Empty claim of historic significance",
             );
+            if findings.exceeded() {
+                return;
+            }
         }
         index = end;
     }
@@ -300,7 +303,7 @@ fn trailing_importance_at(text: &str, index: usize) -> Option<usize> {
 fn emit_bullet_tautology(text: &str, quotes: &[Range<usize>], findings: &mut FindingCollector) {
     let mut ordinals = ExactOrdinals::new();
     let mut index = 0;
-    while index < text.len() {
+    while index < text.len() && !findings.exceeded() {
         if let Some(end) = bullet_tautology_at(text, index) {
             let evidence = &text[index..end];
             let occurrence = ordinals.note(evidence, index);

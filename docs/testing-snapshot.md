@@ -106,8 +106,9 @@ the flag. The same report includes `changed_token_pct` and `changed_char_pct`.
 Those percentages compare word occurrences in the candidate with the source.
 Whitespace is only a separator, and a pure reordering measures as no change.
 `--max-change-pct N` abstains with `change_budget_exceeded` when either rounded
-percentage is greater than N. Without the flag, the share is reported and does
-not abstain. `--style-sample PATH` pools authorized samples in memory and reports
+percentage is greater than N, and `--max-change-pct 0` abstains on any edit
+even when rounded shares are 0. Without the flag, the share is reported and
+does not abstain. `--style-sample PATH` pools authorized samples in memory and reports
 `style_distance`. The notice says it is a style-feature distance, not an
 authorship verdict, and it does not accept or rank a candidate. Sample text is
 not copied into the report. The text report, including a directory check,
@@ -152,10 +153,12 @@ not an instruction. Both flags inspect one document.
 
 `retonr links clean` writes a new copy, or only a report with `--dry-run`. The
 default removes the exact pair `utm_source=chatgpt.com`. `--campaign`,
-`--tracking`, `--source-chatgpt`, and `--sz-32` add separate families. A supported
-signature query is left unchanged and reported as `signed_query`, without the URL
-or the query value. Check still abstains with `protected_value_changed` when a
-candidate edits a URL. The cleanup result schema is 1.
+`--tracking`, `--source-chatgpt`, and `--sz-32` add separate families. Run
+`retonr links rules` to list all reviewed link-cleanup rules and signed-URL
+skip indicators offline. A supported signature query is left unchanged and
+reported as `signed_query`, without the URL or the query value. Check still
+abstains with `protected_value_changed` when a candidate edits a URL. The
+cleanup result schema is 1.
 
 ## Development evaluation corpus
 
@@ -177,6 +180,7 @@ You can inspect editorial patterns in one file or a folder without changing it:
 
 ```console
 retonr lint draft.txt
+retonr lint --list-rules
 retonr lint drafts/ --recursive --fail-on-findings
 retonr lint source.txt --candidate candidate.txt --fail-on-findings
 ```
@@ -278,7 +282,7 @@ matches the validated bytes, and then replaces the source path. Source drift fai
 with `concurrent_modification`. Identical accepted bytes create no backup.
 
 `--trace <path>` creates a new redacted record and never replaces a path. Known trace
-collisions and missing parent directories are rejected before a non-dry-run document
+collisions, `-`, and missing parent directories are rejected before a non-dry-run document
 write. The trace cannot share the primary output or the in-place backup or staging
 path.
 
@@ -290,8 +294,9 @@ single-line escapes. JSON string values use equivalent JSON escapes for bidi,
 format, and invisible characters; parsing the JSON recovers the original value.
 
 Directory dry-run resolves existing output ancestors before comparing roots. A
-link alias cannot hide an output nested under the source, and a dangling link at a
-mapped destination is reported as a collision.
+link alias cannot hide an output nested under the source, and a dangling link,
+intermediate symlink, or non-directory ancestor at a mapped destination is
+reported as blocked.
 
 File reads validate retained regular-file handles around bounded input. Folder
 reads retain the selected real root and parent directories and refuse indirect

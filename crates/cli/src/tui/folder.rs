@@ -181,7 +181,9 @@ fn selection(
         documents
             .iter()
             .position(|document| document.relative_path == *path)
-            .ok_or_else(|| RunFailure::usage_for(CommandName::Tui))
+            .ok_or_else(|| {
+                RunFailure::usage_with(CommandName::Tui, "selected document is no longer available")
+            })
     })
 }
 

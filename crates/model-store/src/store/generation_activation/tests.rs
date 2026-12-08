@@ -42,11 +42,15 @@ fn commit_activate(
 fn commit_deactivate(
     session: &mut QualifiedSession,
     decision: &GenerationActivationDecisionV1,
+    expected_binding: Option<&ActiveGenerationBindingV1>,
 ) -> WriteDisposition {
     session
         .store_mut()
         .transact_generation_activation_decision_v1(
-            GenerationActivationDecisionV1Input::Deactivate { decision },
+            GenerationActivationDecisionV1Input::Deactivate {
+                decision,
+                expected_binding,
+            },
             || Ok::<_, ()>(()),
         )
         .expect("deactivate transition")
@@ -116,7 +120,7 @@ fn activate_replay_deactivate_and_reactivate_lifecycle() {
         WriteDisposition::AlreadyPresent
     );
     assert_eq!(
-        commit_deactivate(&mut session, &deactivate_1),
+        commit_deactivate(&mut session, &deactivate_1, Some(&binding_1)),
         WriteDisposition::Inserted
     );
     assert!(
@@ -126,7 +130,7 @@ fn activate_replay_deactivate_and_reactivate_lifecycle() {
             .expect("cleared check")
     );
     assert_eq!(
-        commit_deactivate(&mut session, &deactivate_1),
+        commit_deactivate(&mut session, &deactivate_1, Some(&binding_1)),
         WriteDisposition::AlreadyPresent
     );
     assert_superseded_replays_fail(
@@ -171,6 +175,7 @@ fn assert_superseded_replays_fail(
             .transact_generation_activation_decision_v1(
                 GenerationActivationDecisionV1Input::Deactivate {
                     decision: deactivate_1,
+                    expected_binding: Some(binding_1),
                 },
                 || Ok::<_, ()>(()),
             ),
@@ -178,6 +183,28 @@ fn assert_superseded_replays_fail(
             StoreError::ImmutableConflict
         ))
     ));
+    let stale_deactivate = deactivate_decision("stale-deactivate-binding-1");
+    assert!(matches!(
+        session
+            .store_mut()
+            .transact_generation_activation_decision_v1(
+                GenerationActivationDecisionV1Input::Deactivate {
+                    decision: &stale_deactivate,
+                    expected_binding: Some(binding_1),
+                },
+                || Ok::<_, ()>(()),
+            ),
+        Err(GenerationActivationV1TransactionError::Store(
+            StoreError::ImmutableConflict
+        ))
+    ));
+    assert_eq!(
+        session
+            .store()
+            .active_generation_binding_v1(ActiveGenerationBindingV1ReadInput { binding: binding_2 })
+            .expect("superseding binding preserved"),
+        Some(binding_2.clone())
+    );
 }
 
 #[test]
@@ -273,6 +300,17 @@ fn missing_parent_invalidated_qualification_and_gates_fail_closed() {
             StoreError::InvalidActiveBinding
         ))
     ));
+    let deactivate_invalidated = deactivate_decision("deactivate-invalidated");
+    assert_eq!(
+        commit_deactivate(&mut gated, &deactivate_invalidated, Some(&binding)),
+        WriteDisposition::Inserted
+    );
+    assert!(
+        !gated
+            .store()
+            .has_active_generation_binding_v1()
+            .expect("cleared invalidated binding")
+    );
 }
 
 #[test]

@@ -65,7 +65,10 @@ pub(super) fn validate_change_budget(
 ) -> Option<(GateResult, ReasonCode)> {
     let budget = options.change_budget?;
     let share = change_share(&unit.text, restored);
-    if share.changed_token_pct > budget.max_change_percent
+    let exceeds_zero_budget =
+        budget.max_change_percent == 0 && (share.changed_word_count > 0 || unit.text != restored);
+    if exceeds_zero_budget
+        || share.changed_token_pct > budget.max_change_percent
         || share.changed_char_pct > budget.max_change_percent
     {
         return Some((
@@ -164,5 +167,42 @@ mod tests {
         let reordered = change_share("alpha beta", "beta alpha");
         assert_eq!(reordered.changed_token_pct, 0);
         assert_eq!(reordered.changed_char_pct, 0);
+    }
+
+    #[test]
+    fn zero_percent_budget_rejects_small_edit_that_rounds_to_zero() {
+        use rewrite_types::{
+            ChangeBudget, Digest, DocumentId, GateStatus, RewriteOptions, RewriteUnit,
+            RewriteUnitId, SourceSpan,
+        };
+
+        let mut words = vec!["word"; 300];
+        let source = words.join(" ");
+        words[0] = "Word";
+        let candidate = words.join(" ");
+        let share = change_share(&source, &candidate);
+        assert_eq!(share.changed_token_pct, 0);
+        assert_eq!(share.changed_word_count, 1);
+
+        let document_id = DocumentId::from_digest(&Digest::sha256(source.as_bytes()));
+        let unit = RewriteUnit {
+            id: RewriteUnitId::new(&document_id, 0),
+            source_span: SourceSpan::new(0, source.len()).expect("valid span"),
+            text: source.clone(),
+        };
+        let options = RewriteOptions {
+            change_budget: Some(ChangeBudget {
+                max_change_percent: 0,
+            }),
+            ..RewriteOptions::default()
+        };
+        let (gate, reason) =
+            super::validate_change_budget(&unit, &candidate, &options).expect("budget evaluated");
+        assert_eq!(gate.status, GateStatus::Fail);
+        assert_eq!(reason, rewrite_types::ReasonCode::ChangeBudgetExceeded);
+
+        let (identical_gate, _) =
+            super::validate_change_budget(&unit, &source, &options).expect("identical evaluated");
+        assert_eq!(identical_gate.status, GateStatus::Pass);
     }
 }

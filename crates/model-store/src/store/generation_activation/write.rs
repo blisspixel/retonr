@@ -39,13 +39,29 @@ pub(super) fn write_activate(
 pub(super) fn write_deactivate(
     connection: &Connection,
     decision: &GenerationActivationDecisionV1,
+    expected_binding: Option<&ActiveGenerationBindingV1>,
 ) -> StoreResult<WriteDisposition> {
     parents::require_deactivate(decision)?;
     let cited_decision = CitedDecision::from_record(decision);
     let decision_json = bounded_json(decision, MAX_GENERATION_ACTIVATION_DECISION_JSON_BYTES)?;
+    let expected_slot = match expected_binding {
+        Some(binding) => Some((
+            CitedBinding::from_record(binding),
+            bounded_json(binding, MAX_ACTIVE_GENERATION_BINDING_JSON_BYTES)?,
+        )),
+        None => None,
+    };
     let disposition = insert_decision(connection, &cited_decision, &decision_json)?;
     match disposition {
         WriteDisposition::Inserted => {
+            if let Some((cited_expected, expected_json)) = &expected_slot {
+                let Some(existing) = read::load_slot_one(connection)? else {
+                    return Err(StoreError::ImmutableConflict);
+                };
+                if !read::binding_matches(&existing, cited_expected, expected_json) {
+                    return Err(StoreError::ImmutableConflict);
+                }
+            }
             connection.execute("DELETE FROM active_generation_bindings WHERE slot = 1", [])?;
         }
         WriteDisposition::AlreadyPresent => {
@@ -77,11 +93,12 @@ fn insert_decision(
         return Err(StoreError::CorruptRecord);
     }
     let disposition = match connection.execute(
-        "INSERT OR IGNORE INTO generation_activation_decisions (
+        "INSERT INTO generation_activation_decisions (
              generation_activation_decision_id, action,
              generation_qualification_id, target_generation_system_id,
              canonical_json
-         ) VALUES (?1, ?2, ?3, ?4, ?5)",
+         ) VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT(generation_activation_decision_id) DO NOTHING",
         params![
             cited.id,
             cited.action,

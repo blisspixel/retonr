@@ -108,11 +108,13 @@ pub(crate) fn run(request: &CheckRequest, format: ReportFormat) -> Result<ExitCo
         &request.candidate,
         &request.style_sample_paths,
     )?;
-    let style_samples = load_style_samples(&request.style_sample_paths)?;
+    if request.style_sample_paths.len() > MAX_STYLE_SAMPLES {
+        return Err(RunFailure::usage_for(CommandName::Check));
+    }
     if directory::is_real_directory(&request.source)
         && directory::is_real_directory(&request.candidate)
     {
-        return directory::run(request, format, style_samples.as_ref());
+        return directory::run(request, format);
     }
     if request.traversal.recursive() {
         return Err(RunFailure::usage_with(
@@ -143,6 +145,8 @@ pub(crate) fn run(request: &CheckRequest, format: ReportFormat) -> Result<ExitCo
     let signal_cancellation = cancellation.clone();
     ctrlc::try_set_handler(move || signal_cancellation.cancel())
         .map_err(|_| RunFailure::operational(CommandName::Check))?;
+
+    let style_samples = load_style_samples(&request.style_sample_paths, &cancellation)?;
 
     let source_bytes = read_input_bounded(&request.source, MAX_CANDIDATE_CHECK_BYTES)
         .map_err(|error| RunFailure::check_read_at(InputRole::Source, &request.source, &error))?;
@@ -294,7 +298,10 @@ fn document_was_requested(destination: &replace::Destination) -> bool {
     !matches!(destination, replace::Destination::Sink(OutputSink::None))
 }
 
-fn load_style_samples(paths: &[PathBuf]) -> Result<Option<StyleSampleProfile>, RunFailure> {
+pub(super) fn load_style_samples(
+    paths: &[PathBuf],
+    cancellation: &CancellationToken,
+) -> Result<Option<StyleSampleProfile>, RunFailure> {
     if paths.is_empty() {
         return Ok(None);
     }
@@ -304,6 +311,7 @@ fn load_style_samples(paths: &[PathBuf]) -> Result<Option<StyleSampleProfile>, R
     let mut remaining = MAX_CANDIDATE_CHECK_BYTES;
     let mut texts = Vec::with_capacity(paths.len());
     for path in paths {
+        require_not_cancelled(cancellation, CommandName::Check)?;
         let bytes = read_input_bounded(path, remaining)
             .map_err(|error| RunFailure::check_read_at(InputRole::StyleSample, path, &error))?;
         remaining = remaining.saturating_sub(bytes.len());
@@ -312,6 +320,7 @@ fn load_style_samples(paths: &[PathBuf]) -> Result<Option<StyleSampleProfile>, R
         })?;
         texts.push(text);
     }
+    require_not_cancelled(cancellation, CommandName::Check)?;
     Ok(Some(StyleSampleProfile::from_samples(
         texts.iter().map(String::as_str),
     )))

@@ -71,10 +71,17 @@ pub(super) fn require_deactivate(decision: &GenerationActivationDecisionV1) -> S
     Ok(())
 }
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) enum QualifiedParentMode {
+    WriteActivation,
+    ReadActiveBinding,
+}
+
 pub(super) fn require_qualified_parent(
     connection: &Connection,
     qualification_id: &str,
     target_id: &str,
+    mode: QualifiedParentMode,
 ) -> StoreResult<()> {
     let mut statement = connection.prepare(
         "SELECT status, target_generation_system_id
@@ -94,7 +101,10 @@ pub(super) fn require_qualified_parent(
         return Err(StoreError::CorruptRecord);
     }
     if status != "qualified" {
-        return Err(StoreError::InvalidActiveBinding);
+        return Err(match mode {
+            QualifiedParentMode::WriteActivation => StoreError::InvalidActiveBinding,
+            QualifiedParentMode::ReadActiveBinding => StoreError::CorruptRecord,
+        });
     }
     let system_present: i64 = connection.query_row(
         "SELECT count(*) FROM generation_system_records
@@ -122,9 +132,12 @@ pub(super) fn require_decision_parents(
     cited: &CitedDecision<'_>,
 ) -> StoreResult<()> {
     match (cited.action, cited.qualification, cited.target) {
-        ("activate", Some(qualification), Some(target)) => {
-            require_qualified_parent(connection, qualification, target)
-        }
+        ("activate", Some(qualification), Some(target)) => require_qualified_parent(
+            connection,
+            qualification,
+            target,
+            QualifiedParentMode::WriteActivation,
+        ),
         ("deactivate", None, None) => Ok(()),
         _ => Err(StoreError::InvalidActiveBinding),
     }
@@ -134,25 +147,10 @@ pub(super) fn require_activate_decision_row(
     connection: &Connection,
     cited: &CitedBinding<'_>,
 ) -> StoreResult<()> {
-    let mut statement = connection.prepare(
-        "SELECT action, generation_qualification_id, target_generation_system_id
-         FROM generation_activation_decisions
-         WHERE generation_activation_decision_id = ?1",
-    )?;
-    let mut rows = statement.query([cited.decision])?;
-    let Some(row) = rows.next()? else {
+    let Some(row) = super::read::load_decision_by_id(connection, cited.decision)? else {
         return Err(StoreError::CorruptRecord);
     };
-    let action: String = row.get(0)?;
-    let qualification: Option<String> = row.get(1)?;
-    let target: Option<String> = row.get(2)?;
-    if rows.next()?.is_some() {
-        return Err(StoreError::CorruptRecord);
-    }
-    if action == "activate"
-        && qualification.as_deref() == Some(cited.qualification)
-        && target.as_deref() == Some(cited.target)
-    {
+    if row.is_matching_activate(cited) {
         Ok(())
     } else {
         Err(StoreError::CorruptRecord)

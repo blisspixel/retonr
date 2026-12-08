@@ -3,7 +3,8 @@
 use std::ops::Range;
 
 use super::collector::FindingCollector;
-use super::rules::{RuleCatalog, add_finding, is_inside_quotes};
+use super::ordinal::ExactOrdinals;
+use super::rules::{RuleCatalog, is_inside_quotes, push_finding};
 
 const EXACT_SENTENCES: &[&str] = &[
     "Certainly!",
@@ -30,18 +31,23 @@ pub(crate) fn check_folded_residue(
     findings: &mut FindingCollector,
     excluded: Option<RuleCatalog>,
 ) {
+    if findings.exceeded() {
+        return;
+    }
     let base = exact_covers(text, quotes);
     for pattern in folded_patterns() {
-        if excluded == Some(pattern.rule) {
+        if excluded == Some(pattern.rule) || findings.exceeded() {
             continue;
         }
         let mut covered = base.clone();
         covered.extend(findings.ranges_for(pattern.rule.id()));
+        let covered = merge_ranges(covered);
         scan_pattern(text, quotes, &covered, findings, pattern);
     }
-    if excluded != Some(RuleCatalog::PrefabricatedSceneSetting) {
+    if excluded != Some(RuleCatalog::PrefabricatedSceneSetting) && !findings.exceeded() {
         let mut covered = base;
         covered.extend(findings.ranges_for(RuleCatalog::PrefabricatedSceneSetting.id()));
+        let covered = merge_ranges(covered);
         scan_todays_world(text, quotes, &covered, findings);
     }
 }
@@ -216,10 +222,13 @@ fn scan_pattern(
     findings: &mut FindingCollector,
     pattern: &FoldedPattern,
 ) {
+    let mut ordinals = ExactOrdinals::new();
     let mut index = 0;
-    while index < text.len() {
-        if let Some(end) = match_folded(text, index, pattern.pattern)
-            && accept_match(
+    while index < text.len() && !findings.exceeded() {
+        if let Some(end) = match_folded(text, index, pattern.pattern) {
+            let evidence = &text[index..end];
+            let occurrence = ordinals.note(evidence, index);
+            if accept_match(
                 text,
                 quotes,
                 covered,
@@ -227,19 +236,23 @@ fn scan_pattern(
                 end,
                 pattern.line_start,
                 pattern.whole_word,
-            )
-            && (!pattern.sentence_end || sentence_closed(text, end))
-        {
-            add_finding(
-                findings,
-                text,
-                pattern.rule,
-                &text[index..end],
-                index,
-                pattern.message,
-            );
-            index = end;
-            continue;
+            ) && (!pattern.sentence_end || sentence_closed(text, end))
+            {
+                push_finding(
+                    findings,
+                    text,
+                    pattern.rule,
+                    evidence,
+                    index,
+                    occurrence,
+                    pattern.message,
+                );
+                if findings.exceeded() {
+                    return;
+                }
+                index = end;
+                continue;
+            }
         }
         index += next_char_len(text, index);
     }
@@ -251,22 +264,30 @@ fn scan_todays_world(
     covered: &[(usize, usize)],
     findings: &mut FindingCollector,
 ) {
+    let mut ordinals = ExactOrdinals::new();
     let mut index = 0;
-    while index < text.len() {
+    while index < text.len() && !findings.exceeded() {
         if let Some(phrase_end) = match_folded(text, index, "in today's")
             && let Some(world_end) = world_within(text, phrase_end)
-            && accept_match(text, quotes, covered, index, world_end, false, false)
         {
-            add_finding(
-                findings,
-                text,
-                RuleCatalog::PrefabricatedSceneSetting,
-                &text[index..world_end],
-                index,
-                "Prefabricated introductory scene-setting cliche",
-            );
-            index = world_end;
-            continue;
+            let evidence = &text[index..world_end];
+            let occurrence = ordinals.note(evidence, index);
+            if accept_match(text, quotes, covered, index, world_end, false, false) {
+                push_finding(
+                    findings,
+                    text,
+                    RuleCatalog::PrefabricatedSceneSetting,
+                    evidence,
+                    index,
+                    occurrence,
+                    "Prefabricated introductory scene-setting cliche",
+                );
+                if findings.exceeded() {
+                    return;
+                }
+                index = world_end;
+                continue;
+            }
         }
         index += next_char_len(text, index);
     }
@@ -379,12 +400,42 @@ pub(crate) fn word_bounded(text: &str, start: usize, end: usize) -> bool {
         && after.is_none_or(|character| !character.is_alphanumeric())
 }
 
+fn merge_ranges(mut ranges: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    if ranges.len() <= 1 {
+        return ranges;
+    }
+    ranges.sort_unstable_by_key(|&(start, end)| (start, end));
+    let mut merged: Vec<(usize, usize)> = Vec::with_capacity(ranges.len());
+    for (start, end) in ranges {
+        if let Some(last) = merged.last_mut()
+            && start <= last.1
+        {
+            last.1 = last.1.max(end);
+        } else {
+            merged.push((start, end));
+        }
+    }
+    merged
+}
+
 fn overlaps(start: usize, end: usize, covered: &[(usize, usize)]) -> bool {
+    let index = covered.partition_point(|&(_, covered_end)| covered_end <= start);
     covered
-        .iter()
-        .any(|(covered_start, covered_end)| start < *covered_end && end > *covered_start)
+        .get(index)
+        .is_some_and(|&(covered_start, _)| covered_start < end)
 }
 
 pub(crate) fn next_char_len(text: &str, index: usize) -> usize {
     text[index..].chars().next().map_or(1, char::len_utf8)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{FindingLimitExceeded, lint_text_bounded};
+
+    #[test]
+    fn dense_folded_residue_respects_finding_limit_without_quadratic_scan() {
+        let dense = "delve ".repeat(5_000);
+        assert_eq!(lint_text_bounded(&dense, 128), Err(FindingLimitExceeded));
+    }
 }

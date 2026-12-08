@@ -134,6 +134,9 @@ impl DirectoryCheckReport {
         );
         let _ = writeln!(text, "semantic_evaluator: {}", self.semantic_evaluator);
         let _ = writeln!(text, "edit_level_effective: {}", self.edit_level_effective);
+        if let Some(requested) = self.edit_level_requested {
+            let _ = writeln!(text, "edit_level_requested: {requested}");
+        }
         if let Some(note) = self.edit_level_note {
             let _ = writeln!(text, "note: {note}");
         }

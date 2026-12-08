@@ -102,10 +102,10 @@ impl State {
             return false;
         }
         self.pending = None;
-        self.scroll = [0; 3];
-        self.horizontal = [0; 3];
         match result {
             Ok(snapshot) => {
+                self.scroll = [0; 3];
+                self.horizontal = [0; 3];
                 self.snapshot = snapshot.bounded();
                 self.loaded = true;
                 if let Some(line) = self.snapshot.highlight_line {
@@ -121,11 +121,13 @@ impl State {
                 let prefix = if self.loaded {
                     "Reload failed; previous snapshot retained: "
                 } else {
+                    self.scroll = [0; 3];
+                    self.horizontal = [0; 3];
+                    self.snapshot.highlight_line = None;
+                    self.snapshot.candidate_highlight_line = None;
                     "Read failed: "
                 };
                 self.snapshot.status = safe_text(&format!("{prefix}{message}"), 1024, false);
-                self.snapshot.highlight_line = None;
-                self.snapshot.candidate_highlight_line = None;
             }
         }
         true
@@ -140,7 +142,7 @@ impl State {
                     self.help_scroll = 0;
                 }
                 Action::Scroll(amount) => {
-                    self.help_scroll = self.help_scroll.saturating_add_signed(amount).min(24);
+                    self.help_scroll = self.help_scroll.saturating_add_signed(amount).min(128);
                 }
                 Action::Home => self.help_scroll = 0,
                 _ => {}

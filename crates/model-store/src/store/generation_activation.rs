@@ -30,6 +30,8 @@ pub enum GenerationActivationDecisionV1Input<'a> {
     Deactivate {
         /// Exact `Deactivate` decision to store.
         decision: &'a GenerationActivationDecisionV1,
+        /// Optional binding that must currently occupy slot 1 before clearing.
+        expected_binding: Option<&'a ActiveGenerationBindingV1>,
     },
 }
 
@@ -108,8 +110,11 @@ impl ArtifactStateStore {
                 confirm_binding_readback(&transaction, binding)?;
                 disposition
             }
-            GenerationActivationDecisionV1Input::Deactivate { decision } => {
-                let disposition = write::write_deactivate(&transaction, decision)
+            GenerationActivationDecisionV1Input::Deactivate {
+                decision,
+                expected_binding,
+            } => {
+                let disposition = write::write_deactivate(&transaction, decision, expected_binding)
                     .map_err(GenerationActivationV1TransactionError::Store)?;
                 confirm_decision_readback(&transaction, decision)?;
                 if read::load_slot_one(&transaction)

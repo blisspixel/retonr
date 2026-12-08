@@ -354,18 +354,38 @@ fn derive_editorial_protected_terms(
     case: &EditorialCase,
 ) -> Result<Vec<String>, ProtocolProjectionError> {
     if !case.protected_terms.is_empty() {
+        for term in &case.protected_terms {
+            if term.is_empty() || !case.source.contains(term.as_str()) {
+                return Err(ProtocolProjectionError::MissingProtectedTerm);
+            }
+            if let Some(reference) = &case.reference_revision
+                && !reference.contains(term.as_str())
+            {
+                return Err(ProtocolProjectionError::MissingProtectedTerm);
+            }
+        }
         return Ok(canonical_sorted_unique(
             case.protected_terms.iter().cloned(),
         ));
     }
-    let candidate_tokens = extract_ascii_words(&case.source);
-    if let Some(reference) = &case.reference_revision
-        && let Some(shared) = candidate_tokens
+    let candidate_tokens = extract_words(&case.source);
+    if let Some(reference) = &case.reference_revision {
+        let reference_words: BTreeSet<String> = extract_words(reference).into_iter().collect();
+        if let Some(shared) = candidate_tokens
             .iter()
-            .filter(|token| reference.contains(token.as_str()))
+            .filter(|token| reference_words.contains(token.as_str()))
             .max_by(|left, right| left.len().cmp(&right.len()).then_with(|| right.cmp(left)))
-    {
-        return Ok(vec![shared.clone()]);
+        {
+            return Ok(vec![shared.clone()]);
+        }
+        let reference_tokens: BTreeSet<&str> = reference.split_whitespace().collect();
+        return case
+            .source
+            .split_whitespace()
+            .filter(|token| reference_tokens.contains(token))
+            .max_by(|left, right| left.len().cmp(&right.len()).then_with(|| right.cmp(left)))
+            .map(|shared| vec![shared.to_owned()])
+            .ok_or(ProtocolProjectionError::MissingProtectedTerm);
     }
     if let Some(anchor) = candidate_tokens
         .iter()
@@ -380,11 +400,11 @@ fn derive_editorial_protected_terms(
         .ok_or(ProtocolProjectionError::MissingProtectedTerm)
 }
 
-fn extract_ascii_words(text: &str) -> Vec<String> {
+fn extract_words(text: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut current = String::new();
     for character in text.chars() {
-        if character.is_ascii_alphanumeric() {
+        if character.is_alphanumeric() {
             current.push(character);
         } else if !current.is_empty() {
             words.push(std::mem::take(&mut current));

@@ -232,11 +232,17 @@ pub(super) fn apply_bounded_rules(
     collect_rules(text, maximum, None).finish()
 }
 
+pub(super) fn apply_capped_rules(text: &str, maximum: usize) -> Vec<EditorialFinding> {
+    collect_rules(text, maximum, None).into_findings()
+}
+
 fn collect_rules(text: &str, maximum: usize, excluded: Option<RuleCatalog>) -> FindingCollector {
     let quotes = quoted_spans(text);
     let mut findings = FindingCollector::new(text, maximum);
     collect_slop(text, &quotes, &mut findings, excluded);
-    collect_style(text, &quotes, &mut findings, excluded);
+    if !findings.exceeded() {
+        collect_style(text, &quotes, &mut findings, excluded);
+    }
     findings
 }
 

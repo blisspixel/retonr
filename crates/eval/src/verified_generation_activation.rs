@@ -176,6 +176,9 @@ impl<'store, 'records, 'model, 'runtime>
             return Err(VerifiedGenerationActivationError::Cancelled);
         }
         self.qualification
+            .revalidate(cancellation)
+            .map_err(map_qualification_error)?;
+        self.qualification
             .revalidate_for_mandatory_settlement_finalization()
             .map_err(map_qualification_error)?;
 
@@ -188,11 +191,15 @@ impl<'store, 'records, 'model, 'runtime>
             .persist_generation_activation(
                 GenerationActivationDecisionV1Input::Deactivate {
                     decision: &decision,
+                    expected_binding: Some(&self.active_binding),
                 },
                 cancellation,
             )
             .map_err(map_repository_error)?;
 
+        self.qualification
+            .revalidate(cancellation)
+            .map_err(map_qualification_error)?;
         self.qualification
             .revalidate_for_mandatory_settlement_finalization()
             .map_err(map_qualification_error)?;

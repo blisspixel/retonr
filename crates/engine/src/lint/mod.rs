@@ -39,6 +39,10 @@ pub fn lint_text_bounded(
     rules::apply_bounded_rules(text, maximum)
 }
 
+pub(crate) fn lint_text_capped(text: &str, maximum: usize) -> Vec<EditorialFinding> {
+    rules::apply_capped_rules(text, maximum)
+}
+
 /// Lints text against the comprehensive editorial rule catalog.
 #[must_use]
 pub fn lint_text(text: &str) -> Vec<EditorialFinding> {

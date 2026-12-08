@@ -65,7 +65,7 @@ impl GenerationQualificationPreregistrationRepository {
                     return Err(ActivationRepositoryError::DurableVerification);
                 }
             }
-            GenerationActivationDecisionV1Input::Deactivate { decision } => {
+            GenerationActivationDecisionV1Input::Deactivate { decision, .. } => {
                 let stored_decision = self
                     .store
                     .generation_activation_decision_v1(GenerationActivationDecisionV1ReadInput {

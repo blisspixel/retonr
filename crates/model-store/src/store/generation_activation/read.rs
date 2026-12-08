@@ -4,7 +4,7 @@ use rewrite_model::{
 };
 use rusqlite::{Connection, Row, params};
 
-use super::parents::{self, CitedBinding, CitedDecision};
+use super::parents::{self, CitedBinding, CitedDecision, QualifiedParentMode};
 use crate::{StoreError, StoreResult};
 
 const DECISION_COLUMNS: &str = "generation_activation_decision_id, action,
@@ -22,6 +22,14 @@ pub(super) struct DecisionRow {
     qualification: Option<String>,
     target: Option<String>,
     bytes: Vec<u8>,
+}
+
+impl DecisionRow {
+    pub(super) fn is_matching_activate(&self, cited: &CitedBinding<'_>) -> bool {
+        self.action == "activate"
+            && self.qualification.as_deref() == Some(cited.qualification)
+            && self.target.as_deref() == Some(cited.target)
+    }
 }
 
 pub(super) struct BindingRow {
@@ -64,7 +72,12 @@ pub(super) fn load_binding(
         return Err(StoreError::CorruptRecord);
     }
     parents::require_activate_decision_row(connection, &cited)?;
-    parents::require_qualified_parent(connection, cited.qualification, cited.target)?;
+    parents::require_qualified_parent(
+        connection,
+        cited.qualification,
+        cited.target,
+        QualifiedParentMode::ReadActiveBinding,
+    )?;
     Ok(Some(record.clone()))
 }
 
