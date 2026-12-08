@@ -263,13 +263,7 @@ fn destination_block_reason(
         let is_last = index + 1 == parts.len();
         current.push(part);
         match fs::symlink_metadata(&current) {
-            Ok(metadata) if is_last => {
-                return Ok(Some(if metadata.file_type().is_symlink() {
-                    "symlink"
-                } else {
-                    "collision"
-                }));
-            }
+            Ok(_) if is_last => return Ok(Some("collision")),
             Ok(metadata) => {
                 if metadata.file_type().is_symlink() {
                     return Ok(Some("symlink"));
