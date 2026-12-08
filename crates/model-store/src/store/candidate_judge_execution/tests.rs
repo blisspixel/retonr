@@ -3,4 +3,4 @@ mod refusal;
 #[path = "tests/replay.rs"]
 mod replay;
 #[path = "tests/support.rs"]
-mod support;
+pub(crate) mod support;

@@ -10,11 +10,11 @@ fn newer_schema_is_rejected_without_migration() {
     let path = directory.path().join("future.db");
     let connection = Connection::open(&path).expect("create database");
     connection
-        .pragma_update(None, "user_version", 20)
+        .pragma_update(None, "user_version", 21)
         .expect("set future version");
     drop(connection);
     assert!(matches!(
         ArtifactStateStore::open(&path),
-        Err(StoreError::UnsupportedSchema(20))
+        Err(StoreError::UnsupportedSchema(21))
     ));
 }

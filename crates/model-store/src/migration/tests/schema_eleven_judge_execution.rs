@@ -30,11 +30,6 @@ const TERMINAL_EVIDENCE_TABLES: [&str; 9] = [
     "generation_qualification_phase_interruption_records",
 ];
 
-const ABSENT_AUTHORITY_TABLES: [&str; 2] = [
-    "generation_activation_decisions",
-    "active_generation_bindings",
-];
-
 #[test]
 fn schema_twelve_fresh_database_is_inert_and_keeps_schema_eleven_tables() {
     let connection = Connection::open_in_memory().expect("open memory database");
@@ -84,14 +79,14 @@ fn populated_schema_eleven_migrates_after_verified_byte_preserving_backup() {
             session.schema_status().found,
             session.schema_status().current
         ),
-        (11, 19)
+        (11, 20)
     );
     session
         .backup_to(&mut backup_file, 16 * 1024 * 1024, || false)
         .expect("write verified backup");
     let result = session.migrate().expect("migrate schema eleven");
     assert_eq!(result.disposition, StoreMigrationDisposition::Migrated);
-    assert_eq!((result.from_schema, result.to_schema), (11, 19));
+    assert_eq!((result.from_schema, result.to_schema), (11, 20));
 
     assert_eq!(schema_version(&backup), 11);
     let backup_connection = Connection::open(&backup).expect("open backup");
@@ -100,7 +95,7 @@ fn populated_schema_eleven_migrates_after_verified_byte_preserving_backup() {
         assert!(!table_exists(&backup_connection, table));
     }
 
-    assert_eq!(schema_version(&source), 19);
+    assert_eq!(schema_version(&source), 20);
     let migrated = Connection::open(&source).expect("open migrated source");
     assert_eq!(cluster_json(&migrated), b"{\"schema_version\":1}");
     for table in JUDGE_EXECUTION_TABLES {
@@ -117,9 +112,8 @@ fn populated_schema_eleven_migrates_after_verified_byte_preserving_backup() {
         row_count(&migrated, "generation_qualification_selections"),
         0
     );
-    for table in ABSENT_AUTHORITY_TABLES {
-        assert!(!table_exists(&migrated, table), "{table} must stay absent");
-    }
+    assert_eq!(row_count(&migrated, "generation_activation_decisions"), 0);
+    assert_eq!(row_count(&migrated, "active_generation_bindings"), 0);
     assert_eq!(foreign_key_violations(&migrated), 0);
 }
 
@@ -158,7 +152,7 @@ fn inspection_rejects_altered_schema_twelve_and_schema_eleven_shapes() {
         ArtifactStateStore::inspect_existing_schema(&current),
         Err(StoreError::CorruptRecord)
     ));
-    assert_eq!(schema_version(&current), 19);
+    assert_eq!(schema_version(&current), 20);
 
     let schema_eleven = directory.path().join("altered-schema-eleven.db");
     let connection = Connection::open(&schema_eleven).expect("create schema eleven");

@@ -64,29 +64,13 @@ fn stored_receipt_sets_grant_no_authority() {
         "generation_qualification_records",
         "generation_qualification_invalidations",
         "generation_qualification_selections",
-    ] {
-        assert_eq!(support::count(&session.store, table), 0, "{table}");
-    }
-    for table in [
         "generation_activation_decisions",
         "active_generation_bindings",
     ] {
-        assert_eq!(table_present(&session, table), 0, "{table}");
+        assert_eq!(support::count(&session.store, table), 0, "{table}");
     }
     assert_eq!(explicit_index_count(&session), 0);
     assert!(entries_stay_inside_json(&session));
-}
-
-fn table_present(session: &Session, table: &str) -> i64 {
-    session
-        .store
-        .connection()
-        .query_row(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
-            [table],
-            |row| row.get(0),
-        )
-        .expect("schema lookup")
 }
 
 fn explicit_index_count(session: &Session) -> i64 {

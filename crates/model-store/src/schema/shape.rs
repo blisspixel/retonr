@@ -3,14 +3,15 @@ use rusqlite::Connection;
 use crate::{StoreError, StoreResult};
 
 use super::{
-    create_current_schema, create_schema_one, create_schema_two, migrate_schema_eight,
-    migrate_schema_eleven, migrate_schema_fifteen, migrate_schema_five, migrate_schema_four,
-    migrate_schema_fourteen, migrate_schema_nine, migrate_schema_one, migrate_schema_seven,
-    migrate_schema_seventeen, migrate_schema_six, migrate_schema_sixteen, migrate_schema_ten,
-    migrate_schema_thirteen, migrate_schema_three, migrate_schema_twelve, migrate_schema_two,
-    nineteen::migrate_schema_eighteen,
+    STORE_SCHEMA_VERSION, create_current_schema, create_schema_one, create_schema_two,
+    migrate_schema_eight, migrate_schema_eleven, migrate_schema_fifteen, migrate_schema_five,
+    migrate_schema_four, migrate_schema_fourteen, migrate_schema_nine, migrate_schema_one,
+    migrate_schema_seven, migrate_schema_seventeen, migrate_schema_six, migrate_schema_sixteen,
+    migrate_schema_ten, migrate_schema_thirteen, migrate_schema_three, migrate_schema_twelve,
+    migrate_schema_two, nineteen::migrate_schema_eighteen, twenty::migrate_schema_nineteen,
 };
 
+mod activation_bindings;
 mod evaluations;
 mod qualification_invalidations;
 mod qualification_records;
@@ -18,6 +19,7 @@ mod qualification_selections;
 mod receipt_sets;
 mod terminal_results;
 
+pub(crate) use activation_bindings::validate_schema_nineteen;
 pub(crate) use evaluations::validate_schema_fourteen;
 pub(crate) use qualification_invalidations::validate_schema_seventeen;
 pub(crate) use qualification_records::validate_schema_sixteen;
@@ -25,130 +27,43 @@ pub(crate) use qualification_selections::validate_schema_eighteen;
 pub(crate) use receipt_sets::validate_schema_thirteen;
 pub(crate) use terminal_results::validate_schema_fifteen;
 
+type MigrationStep = (i64, fn(&Connection) -> StoreResult<()>);
+
+const MIGRATIONS_FROM_TWO: [MigrationStep; 18] = [
+    (3, migrate_schema_two),
+    (4, migrate_schema_three),
+    (5, migrate_schema_four),
+    (6, migrate_schema_five),
+    (7, migrate_schema_six),
+    (8, migrate_schema_seven),
+    (9, migrate_schema_eight),
+    (10, migrate_schema_nine),
+    (11, migrate_schema_ten),
+    (12, migrate_schema_eleven),
+    (13, migrate_schema_twelve),
+    (14, migrate_schema_thirteen),
+    (15, migrate_schema_fourteen),
+    (16, migrate_schema_fifteen),
+    (17, migrate_schema_sixteen),
+    (18, migrate_schema_seventeen),
+    (19, migrate_schema_eighteen),
+    (20, migrate_schema_nineteen),
+];
+
 pub(crate) fn validate_schema_shape(connection: &Connection) -> StoreResult<()> {
     let actual = schema_objects(connection)?;
     let current = canonical_current_objects()?;
-    if actual == current || actual == canonical_migrated_current_objects()? {
+    if actual == current || actual == canonical_migrated_objects(STORE_SCHEMA_VERSION)? {
         Ok(())
     } else {
         Err(StoreError::CorruptRecord)
     }
 }
 
-pub(crate) fn validate_schema_four(connection: &Connection) -> StoreResult<()> {
+pub(crate) fn validate_schema_version(connection: &Connection, version: i64) -> StoreResult<()> {
     let actual = schema_objects(connection)?;
-    if actual == canonical_schema_four_objects()?
-        || actual == canonical_migrated_schema_four_objects()?
-    {
-        Ok(())
-    } else {
-        Err(StoreError::CorruptRecord)
-    }
-}
-
-pub(crate) fn validate_schema_five(connection: &Connection) -> StoreResult<()> {
-    let actual = schema_objects(connection)?;
-    if actual == canonical_schema_five_objects()?
-        || actual == canonical_migrated_schema_five_objects()?
-    {
-        Ok(())
-    } else {
-        Err(StoreError::CorruptRecord)
-    }
-}
-
-pub(crate) fn validate_schema_six(connection: &Connection) -> StoreResult<()> {
-    let actual = schema_objects(connection)?;
-    if actual == canonical_schema_six_objects()?
-        || actual == canonical_migrated_schema_six_objects()?
-    {
-        Ok(())
-    } else {
-        Err(StoreError::CorruptRecord)
-    }
-}
-
-pub(crate) fn validate_schema_seven(connection: &Connection) -> StoreResult<()> {
-    let actual = schema_objects(connection)?;
-    if actual == canonical_schema_seven_objects()?
-        || actual == canonical_migrated_schema_seven_objects()?
-    {
-        Ok(())
-    } else {
-        Err(StoreError::CorruptRecord)
-    }
-}
-
-pub(crate) fn validate_schema_eight(connection: &Connection) -> StoreResult<()> {
-    let actual = schema_objects(connection)?;
-    if actual == canonical_schema_eight_objects()?
-        || actual == canonical_migrated_schema_eight_objects()?
-    {
-        Ok(())
-    } else {
-        Err(StoreError::CorruptRecord)
-    }
-}
-
-pub(crate) fn validate_schema_ten(connection: &Connection) -> StoreResult<()> {
-    let actual = schema_objects(connection)?;
-    if actual == canonical_schema_ten_objects()?
-        || actual == canonical_migrated_schema_ten_objects()?
-    {
-        Ok(())
-    } else {
-        Err(StoreError::CorruptRecord)
-    }
-}
-
-pub(crate) fn validate_schema_twelve(connection: &Connection) -> StoreResult<()> {
-    let actual = schema_objects(connection)?;
-    if actual == canonical_schema_twelve_objects()?
-        || actual == canonical_migrated_schema_twelve_objects()?
-    {
-        Ok(())
-    } else {
-        Err(StoreError::CorruptRecord)
-    }
-}
-
-pub(crate) fn validate_schema_eleven(connection: &Connection) -> StoreResult<()> {
-    let actual = schema_objects(connection)?;
-    if actual == canonical_schema_eleven_objects()?
-        || actual == canonical_migrated_schema_eleven_objects()?
-    {
-        Ok(())
-    } else {
-        Err(StoreError::CorruptRecord)
-    }
-}
-
-pub(crate) fn validate_schema_nine(connection: &Connection) -> StoreResult<()> {
-    let actual = schema_objects(connection)?;
-    if actual == canonical_schema_nine_objects()?
-        || actual == canonical_migrated_schema_nine_objects()?
-    {
-        Ok(())
-    } else {
-        Err(StoreError::CorruptRecord)
-    }
-}
-
-pub(crate) fn validate_schema_three(connection: &Connection) -> StoreResult<()> {
-    let actual = schema_objects(connection)?;
-    if actual == canonical_schema_three_objects()?
-        || actual == canonical_migrated_schema_three_objects()?
-    {
-        Ok(())
-    } else {
-        Err(StoreError::CorruptRecord)
-    }
-}
-
-pub(crate) fn validate_schema_two(connection: &Connection) -> StoreResult<()> {
-    let actual = schema_objects(connection)?;
-    if actual == canonical_schema_two_objects()?
-        || actual == canonical_migrated_schema_two_objects()?
+    if actual == canonical_direct_objects(version)?
+        || actual == canonical_migrated_objects(version)?
     {
         Ok(())
     } else {
@@ -162,6 +77,50 @@ pub(crate) fn validate_schema_one(connection: &Connection) -> StoreResult<()> {
     } else {
         Err(StoreError::CorruptRecord)
     }
+}
+
+pub(crate) fn validate_schema_two(connection: &Connection) -> StoreResult<()> {
+    validate_schema_version(connection, 2)
+}
+
+pub(crate) fn validate_schema_three(connection: &Connection) -> StoreResult<()> {
+    validate_schema_version(connection, 3)
+}
+
+pub(crate) fn validate_schema_four(connection: &Connection) -> StoreResult<()> {
+    validate_schema_version(connection, 4)
+}
+
+pub(crate) fn validate_schema_five(connection: &Connection) -> StoreResult<()> {
+    validate_schema_version(connection, 5)
+}
+
+pub(crate) fn validate_schema_six(connection: &Connection) -> StoreResult<()> {
+    validate_schema_version(connection, 6)
+}
+
+pub(crate) fn validate_schema_seven(connection: &Connection) -> StoreResult<()> {
+    validate_schema_version(connection, 7)
+}
+
+pub(crate) fn validate_schema_eight(connection: &Connection) -> StoreResult<()> {
+    validate_schema_version(connection, 8)
+}
+
+pub(crate) fn validate_schema_nine(connection: &Connection) -> StoreResult<()> {
+    validate_schema_version(connection, 9)
+}
+
+pub(crate) fn validate_schema_ten(connection: &Connection) -> StoreResult<()> {
+    validate_schema_version(connection, 10)
+}
+
+pub(crate) fn validate_schema_eleven(connection: &Connection) -> StoreResult<()> {
+    validate_schema_version(connection, 11)
+}
+
+pub(crate) fn validate_schema_twelve(connection: &Connection) -> StoreResult<()> {
+    validate_schema_version(connection, 12)
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -199,287 +158,34 @@ fn canonical_current_objects() -> StoreResult<Vec<SchemaObject>> {
     schema_objects(&connection)
 }
 
-fn canonical_schema_four_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_two(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_schema_five_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_two(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_schema_six_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_two(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_schema_seven_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_two(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    migrate_schema_six(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_schema_eight_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_two(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    migrate_schema_six(&connection)?;
-    migrate_schema_seven(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_schema_ten_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_two(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    migrate_schema_six(&connection)?;
-    migrate_schema_seven(&connection)?;
-    migrate_schema_eight(&connection)?;
-    migrate_schema_nine(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_schema_twelve_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_two(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    migrate_schema_six(&connection)?;
-    migrate_schema_seven(&connection)?;
-    migrate_schema_eight(&connection)?;
-    migrate_schema_nine(&connection)?;
-    migrate_schema_ten(&connection)?;
-    migrate_schema_eleven(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_schema_eleven_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_two(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    migrate_schema_six(&connection)?;
-    migrate_schema_seven(&connection)?;
-    migrate_schema_eight(&connection)?;
-    migrate_schema_nine(&connection)?;
-    migrate_schema_ten(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_schema_nine_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_two(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    migrate_schema_six(&connection)?;
-    migrate_schema_seven(&connection)?;
-    migrate_schema_eight(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_schema_three_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_two(&connection)?;
-    migrate_schema_two(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_schema_two_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_two(&connection)?;
-    schema_objects(&connection)
-}
-
 fn canonical_schema_one_objects() -> StoreResult<Vec<SchemaObject>> {
     let connection = Connection::open_in_memory()?;
     create_schema_one(&connection)?;
     schema_objects(&connection)
 }
 
-fn canonical_migrated_schema_two_objects() -> StoreResult<Vec<SchemaObject>> {
+fn canonical_direct_objects(target: i64) -> StoreResult<Vec<SchemaObject>> {
     let connection = Connection::open_in_memory()?;
-    create_schema_one(&connection)?;
-    migrate_schema_one(&connection)?;
+    create_schema_two(&connection)?;
+    apply_migrations_from_two(&connection, target)?;
     schema_objects(&connection)
 }
 
-fn canonical_migrated_schema_three_objects() -> StoreResult<Vec<SchemaObject>> {
+fn canonical_migrated_objects(target: i64) -> StoreResult<Vec<SchemaObject>> {
     let connection = Connection::open_in_memory()?;
     create_schema_one(&connection)?;
     migrate_schema_one(&connection)?;
-    migrate_schema_two(&connection)?;
+    apply_migrations_from_two(&connection, target)?;
     schema_objects(&connection)
 }
 
-fn canonical_migrated_schema_four_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_one(&connection)?;
-    migrate_schema_one(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_migrated_current_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_one(&connection)?;
-    migrate_schema_one(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    migrate_schema_six(&connection)?;
-    migrate_schema_seven(&connection)?;
-    migrate_schema_eight(&connection)?;
-    migrate_schema_nine(&connection)?;
-    migrate_schema_ten(&connection)?;
-    migrate_schema_eleven(&connection)?;
-    migrate_schema_twelve(&connection)?;
-    migrate_schema_thirteen(&connection)?;
-    migrate_schema_fourteen(&connection)?;
-    migrate_schema_fifteen(&connection)?;
-    migrate_schema_sixteen(&connection)?;
-    migrate_schema_seventeen(&connection)?;
-    migrate_schema_eighteen(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_migrated_schema_twelve_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_one(&connection)?;
-    migrate_schema_one(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    migrate_schema_six(&connection)?;
-    migrate_schema_seven(&connection)?;
-    migrate_schema_eight(&connection)?;
-    migrate_schema_nine(&connection)?;
-    migrate_schema_ten(&connection)?;
-    migrate_schema_eleven(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_migrated_schema_eleven_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_one(&connection)?;
-    migrate_schema_one(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    migrate_schema_six(&connection)?;
-    migrate_schema_seven(&connection)?;
-    migrate_schema_eight(&connection)?;
-    migrate_schema_nine(&connection)?;
-    migrate_schema_ten(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_migrated_schema_ten_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_one(&connection)?;
-    migrate_schema_one(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    migrate_schema_six(&connection)?;
-    migrate_schema_seven(&connection)?;
-    migrate_schema_eight(&connection)?;
-    migrate_schema_nine(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_migrated_schema_five_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_one(&connection)?;
-    migrate_schema_one(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_migrated_schema_six_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_one(&connection)?;
-    migrate_schema_one(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_migrated_schema_seven_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_one(&connection)?;
-    migrate_schema_one(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    migrate_schema_six(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_migrated_schema_eight_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_one(&connection)?;
-    migrate_schema_one(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    migrate_schema_six(&connection)?;
-    migrate_schema_seven(&connection)?;
-    schema_objects(&connection)
-}
-
-fn canonical_migrated_schema_nine_objects() -> StoreResult<Vec<SchemaObject>> {
-    let connection = Connection::open_in_memory()?;
-    create_schema_one(&connection)?;
-    migrate_schema_one(&connection)?;
-    migrate_schema_two(&connection)?;
-    migrate_schema_three(&connection)?;
-    migrate_schema_four(&connection)?;
-    migrate_schema_five(&connection)?;
-    migrate_schema_six(&connection)?;
-    migrate_schema_seven(&connection)?;
-    migrate_schema_eight(&connection)?;
-    schema_objects(&connection)
+fn apply_migrations_from_two(connection: &Connection, target: i64) -> StoreResult<()> {
+    for (next_version, migrate) in MIGRATIONS_FROM_TWO {
+        if next_version <= target {
+            migrate(connection)?;
+        }
+    }
+    Ok(())
 }
 
 fn normalize_sql(sql: &str) -> String {
