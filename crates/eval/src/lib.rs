@@ -21,9 +21,11 @@ mod local_ollama_bound_preflight;
 mod local_ollama_managed_preflight;
 mod local_ollama_model_binding;
 mod local_ollama_preflight;
+mod protocol_projection;
 mod suite;
 mod verified_candidate_batch;
 mod verified_candidate_batch_set;
+mod verified_generation_activation;
 mod verified_generation_qualification;
 mod watermark_research;
 mod writing_sample_library;
@@ -181,6 +183,12 @@ pub use local_ollama_preflight::{
     parse_local_ollama_preflight_plan, run_local_ollama_preflight,
     run_local_ollama_preflight_with_receipt,
 };
+pub use protocol_projection::{
+    ProjectedCaseMaterial, ProjectedGenerationSuitePlan, ProjectedRepetitionOrder,
+    ProtocolProjectionError, RepetitionOrderKind, StageOneSmokePlan,
+    project_editorial_corpora_suite, project_full_checked_in_editorial_suite,
+    project_stage_one_smoke_suite, project_stage_two_editorial_suite, project_suite_repetitions,
+};
 pub use suite::{
     CategoryResult, DEFAULT_EVALUATION_WORKER_CAP, EVALUATION_SCHEMA_VERSION, EvaluationError,
     EvaluationFailure, EvaluationReport, EvaluationSuite, MAX_EVALUATION_CASES,
@@ -194,6 +202,10 @@ pub use verified_candidate_batch::{
 pub use verified_candidate_batch_set::{
     VerifiedCandidateBatchSet, VerifiedCandidateBatchSetError, VerifiedCandidateBatchSetInput,
     VerifiedCandidateBatchSetRelationship,
+};
+pub use verified_generation_activation::{
+    VerifiedGenerationActivation, VerifiedGenerationActivationCompiler,
+    VerifiedGenerationActivationError,
 };
 pub use verified_generation_qualification::{
     VerifiedGenerationQualification, VerifiedGenerationQualificationCompiler,

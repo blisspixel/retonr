@@ -27,6 +27,7 @@ use eleven::migrate_schema_ten;
 use fifteen::migrate_schema_fourteen;
 use fourteen::migrate_schema_thirteen;
 use nine::migrate_schema_eight;
+use routing::migrate_schema_one;
 use seven::migrate_schema_six;
 use seventeen::migrate_schema_sixteen;
 use sixteen::migrate_schema_fifteen;
@@ -467,27 +468,6 @@ fn create_schema_one(connection: &Connection) -> StoreResult<()> {
 #[cfg(test)]
 pub(super) fn create_schema_one_fixture(connection: &Connection) -> StoreResult<()> {
     create_schema_one(connection)
-}
-
-fn migrate_schema_one(connection: &Connection) -> StoreResult<()> {
-    connection.execute_batch(
-        "ALTER TABLE installed_artifacts
-                 ADD COLUMN installation_epoch INTEGER NOT NULL DEFAULT 1
-                 CHECK(installation_epoch BETWEEN 1 AND 9223372036854775807);
-
-             CREATE TABLE artifact_removals (
-                 artifact_id TEXT PRIMARY KEY NOT NULL CHECK(length(artifact_id) = 64),
-                 installation_epoch INTEGER NOT NULL
-                     CHECK(installation_epoch BETWEEN 1 AND 9223372036854775807),
-                 phase TEXT NOT NULL CHECK(phase IN ('prepared', 'completed')),
-                 record_json TEXT NOT NULL
-                     CHECK(length(CAST(record_json AS BLOB)) <= 1048576),
-                 FOREIGN KEY(artifact_id) REFERENCES artifact_manifests(artifact_id)
-             ) STRICT;
-
-             PRAGMA user_version = 2;",
-    )?;
-    Ok(())
 }
 
 pub(super) fn initialize_empty(connection: &mut Connection) -> StoreResult<()> {

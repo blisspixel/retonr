@@ -5,16 +5,37 @@ use crate::{StoreError, StoreResult};
 use super::{
     STORE_SCHEMA_VERSION, migrate_schema_eight, migrate_schema_eleven, migrate_schema_fifteen,
     migrate_schema_five, migrate_schema_four, migrate_schema_fourteen, migrate_schema_nine,
-    migrate_schema_one, migrate_schema_seven, migrate_schema_seventeen, migrate_schema_six,
-    migrate_schema_sixteen, migrate_schema_ten, migrate_schema_thirteen, migrate_schema_three,
-    migrate_schema_twelve, migrate_schema_two, nineteen::migrate_schema_eighteen,
-    twenty::migrate_schema_nineteen, validate_schema_eight, validate_schema_eighteen,
-    validate_schema_eleven, validate_schema_fifteen, validate_schema_five, validate_schema_four,
-    validate_schema_fourteen, validate_schema_nine, validate_schema_nineteen, validate_schema_one,
-    validate_schema_seven, validate_schema_seventeen, validate_schema_shape, validate_schema_six,
-    validate_schema_sixteen, validate_schema_ten, validate_schema_thirteen, validate_schema_three,
-    validate_schema_twelve, validate_schema_two,
+    migrate_schema_seven, migrate_schema_seventeen, migrate_schema_six, migrate_schema_sixteen,
+    migrate_schema_ten, migrate_schema_thirteen, migrate_schema_three, migrate_schema_twelve,
+    migrate_schema_two, nineteen::migrate_schema_eighteen, twenty::migrate_schema_nineteen,
+    validate_schema_eight, validate_schema_eighteen, validate_schema_eleven,
+    validate_schema_fifteen, validate_schema_five, validate_schema_four, validate_schema_fourteen,
+    validate_schema_nine, validate_schema_nineteen, validate_schema_one, validate_schema_seven,
+    validate_schema_seventeen, validate_schema_shape, validate_schema_six, validate_schema_sixteen,
+    validate_schema_ten, validate_schema_thirteen, validate_schema_three, validate_schema_twelve,
+    validate_schema_two,
 };
+
+pub(super) fn migrate_schema_one(connection: &Connection) -> StoreResult<()> {
+    connection.execute_batch(
+        "ALTER TABLE installed_artifacts
+                 ADD COLUMN installation_epoch INTEGER NOT NULL DEFAULT 1
+                 CHECK(installation_epoch BETWEEN 1 AND 9223372036854775807);
+
+             CREATE TABLE artifact_removals (
+                 artifact_id TEXT PRIMARY KEY NOT NULL CHECK(length(artifact_id) = 64),
+                 installation_epoch INTEGER NOT NULL
+                     CHECK(installation_epoch BETWEEN 1 AND 9223372036854775807),
+                 phase TEXT NOT NULL CHECK(phase IN ('prepared', 'completed')),
+                 record_json TEXT NOT NULL
+                     CHECK(length(CAST(record_json AS BLOB)) <= 1048576),
+                 FOREIGN KEY(artifact_id) REFERENCES artifact_manifests(artifact_id)
+             ) STRICT;
+
+             PRAGMA user_version = 2;",
+    )?;
+    Ok(())
+}
 
 type SchemaStep = fn(&Connection) -> StoreResult<()>;
 

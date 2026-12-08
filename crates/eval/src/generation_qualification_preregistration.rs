@@ -42,6 +42,7 @@ pub use pretraffic_terminalization::{
     GenerationQualificationPretrafficTerminalizationError,
 };
 pub use projected::ProjectedGenerationQualificationOperation;
+pub(crate) use repository::ActivationRepositoryError;
 pub use repository::{
     GenerationQualificationPreregistrationOpenError,
     GenerationQualificationPreregistrationRepository,

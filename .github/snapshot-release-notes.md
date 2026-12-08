@@ -213,18 +213,21 @@ Milestone 0.2 is still in progress, and no milestone has been released.
 - Reconciles stored candidate attempts before Prepared activation. Only an entirely
   pristine plan may activate. The check does not repair, delete, or fabricate
   evidence.
-- Persists the local generation-qualification store through schema 19. The store
+- Persists the local generation-qualification store through schema 20. The store
   writes terminal evidence, one judge-execution cohort, one phase-policy denial,
   one resource-attempt result, one receipt set, one deterministic evaluation, one
-  repeatability terminal result, one qualification record, one invalidation, and
-  one selection. Each write is its own immediate transaction. A stored row grants
-  no qualification, activation, or live-use authority.
+  repeatability terminal result, one qualification record, one invalidation, one
+  selection, and atomic generation activation or deactivation transitions over
+  the single-slot active binding table. Each write is its own immediate
+  transaction. A stored row grants no launch, runtime, or live-use authority.
 - Adds terminal generation qualification closeout for Passed and PolicyDenied
-  outcomes and compiles the eval-owned `VerifiedGenerationQualification` authority
-  from fresh durable readbacks and live authorities.
+  outcomes, compiles the eval-owned `VerifiedGenerationQualification` and
+  `VerifiedGenerationActivation` authorities from fresh durable readbacks and
+  live authorities, and adds deterministic zero-network protocol plan projection
+  for the Stage 1 smoke suite and checked-in synthetic editorial corpora.
 - Updates current-state, planning, roadmap, and readme documentation.
-  Activation decisions and active generation bindings are
-  not implemented. No model and runtime combination is qualified.
+  No model and runtime combination is qualified, and no launch or live-use
+  authority is granted.
 
 ## What these artifacts are
 

@@ -180,6 +180,8 @@ pub(crate) fn exercise(
                 verified.revalidate(&cancelled),
                 Err(crate::VerifiedGenerationQualificationError::Cancelled)
             );
+
+            exercise_verified_activation(repository, verified, &connection, cancellation);
         } else {
             let input = crate::VerifiedGenerationQualificationCompilerInput {
                 receipt,
@@ -383,4 +385,123 @@ fn terminal_gate_has_deadline_and_cancellation_priority_with_finalization_failur
         Error::DeadlineExceeded
     );
     assert!(!format!("{:?} {}", Error::Publication, Error::Publication).contains("Retain Acme"));
+}
+
+fn exercise_verified_activation(
+    repository: &mut GenerationQualificationPreregistrationRepository,
+    verified: crate::VerifiedGenerationQualification<'_, '_, '_, '_>,
+    connection: &rusqlite::Connection,
+    cancellation: &CancellationToken,
+) {
+    assert!(
+        !repository
+            .has_active_generation_binding()
+            .expect("slot empty")
+    );
+
+    let activate_one = Digest::sha256(b"eval-activation-request-1");
+    let (mut active, disposition) = crate::VerifiedGenerationActivationCompiler::activate(
+        repository,
+        verified,
+        &activate_one,
+        cancellation,
+    )
+    .expect("verified generation activation succeeds");
+    assert_eq!(disposition, WriteDisposition::Inserted);
+    assert!(
+        repository
+            .has_active_generation_binding()
+            .expect("slot populated")
+    );
+    assert_eq!(
+        repository
+            .read_generation_activation_decision(active.activation_decision())
+            .expect("readback decision"),
+        Some(active.activation_decision().clone())
+    );
+    assert_eq!(
+        active.active_binding().generation_qualification_id(),
+        active.qualification_record().generation_qualification_id()
+    );
+    assert_eq!(
+        active.active_binding().target_generation_system_id(),
+        active.target_generation_system().generation_system_id()
+    );
+    assert_eq!(
+        active.qualification().qualification_record(),
+        active.qualification_record()
+    );
+    assert!(format!("{active:?}").contains("VerifiedGenerationActivation"));
+
+    active
+        .revalidate(repository, cancellation)
+        .expect("active binding revalidates cleanly");
+
+    let cancelled = CancellationToken::new();
+    cancelled.cancel();
+    assert_eq!(
+        active.revalidate(repository, &cancelled),
+        Err(crate::VerifiedGenerationActivationError::Cancelled)
+    );
+
+    let deactivate_one = Digest::sha256(b"eval-deactivation-request-1");
+    let (deactivation_decision, deactivate_disposition, qualification) = active
+        .deactivate(repository, &deactivate_one, cancellation)
+        .expect("deactivation clears slot 1");
+    assert_eq!(deactivate_disposition, WriteDisposition::Inserted);
+    assert_eq!(
+        deactivation_decision.action(),
+        rewrite_model::GenerationActivationActionV1::Deactivate
+    );
+    assert!(
+        !repository
+            .has_active_generation_binding()
+            .expect("slot empty after deactivate")
+    );
+
+    exercise_activation_invalidation(repository, qualification, connection, cancellation);
+}
+
+fn exercise_activation_invalidation(
+    repository: &mut GenerationQualificationPreregistrationRepository,
+    qualification: crate::VerifiedGenerationQualification<'_, '_, '_, '_>,
+    connection: &rusqlite::Connection,
+    cancellation: &CancellationToken,
+) {
+    let activate_two = Digest::sha256(b"eval-activation-request-2");
+    let (mut reactivated, _) = crate::VerifiedGenerationActivationCompiler::activate(
+        repository,
+        qualification,
+        &activate_two,
+        cancellation,
+    )
+    .expect("fresh activation succeeds after deactivation");
+    let invalidation = rewrite_model::GenerationQualificationInvalidationV1::new(
+        &rewrite_model::GenerationQualificationInvalidationV1Relations {
+            qualification_record: reactivated.qualification_record(),
+        },
+    )
+    .expect("invalidation record");
+    let invalidation_json = serde_json::to_vec(&invalidation).expect("canonical invalidation");
+    connection
+        .execute(
+            "INSERT INTO generation_qualification_invalidations (
+                generation_qualification_invalidation_id,
+                generation_qualification_id,
+                canonical_json
+             ) VALUES (?1, ?2, ?3)",
+            rusqlite::params![
+                invalidation
+                    .generation_qualification_invalidation_id()
+                    .digest()
+                    .as_str(),
+                invalidation.generation_qualification_id().digest().as_str(),
+                invalidation_json,
+            ],
+        )
+        .expect("insert invalidation row");
+    assert_eq!(
+        reactivated.revalidate(repository, cancellation),
+        Err(crate::VerifiedGenerationActivationError::QualificationInvalidated)
+    );
 }

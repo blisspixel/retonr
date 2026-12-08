@@ -34,6 +34,22 @@ contains 74 cases. This does not admit a runtime or widen production approval.
 
 ## Implemented
 
+Schema 20 adds `generation_activation_decisions` and the single-slot
+`active_generation_bindings` table to `rewrite-model-store`, with atomic
+activate and deactivate transactions, invalidation-aware cold readback, and
+verified migration from schema 19. In `rewrite-eval`,
+`VerifiedGenerationActivation` and `VerifiedGenerationActivationCompiler`
+activate or deactivate a `VerifiedGenerationQualification` with live join
+revalidation and fail-closed invalidation checks. Deterministic zero-network
+protocol plan projection (`project_stage_one_smoke_suite`,
+`project_stage_two_editorial_suite`, `project_full_checked_in_editorial_suite`,
+and `project_suite_repetitions`) maps the 8-case Stage 1 smoke suite (with
+fixed, reversed, and deterministic-shuffle repetitions) and the checked-in
+synthetic editorial corpora into immutable schema-9 cluster, case, contract,
+and suite records. These records and authorities grant no launch, runtime, or
+live-use authority; production approval roots remain empty and no model and
+runtime combination is qualified.
+
 Shared typed document selection, metadata intake, bounded catalogs, and an
 asynchronous read-only review bridge are implemented in `rewrite-app`. Catalog
 selection binds an exact portable path and expected digest to retained unaliased
