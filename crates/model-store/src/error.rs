@@ -155,6 +155,9 @@ pub enum StoreError {
     /// Persisted active state did not revalidate against its durable evidence.
     #[error("persisted active artifact binding failed recovery validation")]
     InvalidActiveBinding,
+    /// Legacy v1 activation cannot authorize generation; schema-20 activation is required.
+    #[error("legacy v1 generation activation is deauthorized; use schema-20 generation activation")]
+    LegacyGenerationActivationDeauthorized,
     /// Current artifact bytes did not match the durable installation snapshot.
     #[error("installed artifact bytes failed current verification")]
     VerificationFailed,

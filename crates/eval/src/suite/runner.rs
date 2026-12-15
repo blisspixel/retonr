@@ -232,6 +232,13 @@ fn operational_failure(case: &EvaluationCase, error: &AppError) -> EvaluationFai
         AppError::Protection(_) => "protection",
         AppError::Grounded(_) => "grounded",
         AppError::GroundedUnavailable => "grounded_unavailable",
+        AppError::GroundedLegacyBindingInactive => "grounded_legacy_binding_inactive",
+        AppError::GroundedBindingInvalidated => "grounded_binding_invalidated",
+        AppError::GroundedBindingCorrupt => "grounded_binding_corrupt",
+        AppError::GroundedUnsupportedPlatform => "grounded_unsupported_platform",
+        AppError::GroundedOperationAuthorityUnavailable => {
+            "grounded_operation_authority_unavailable"
+        }
         AppError::GroundedSelectionMismatch => "grounded_selection_mismatch",
         AppError::GroundedRuntimeUnavailable => "grounded_runtime_unavailable",
         AppError::GroundedRepository => "grounded_repository",

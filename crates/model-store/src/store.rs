@@ -66,6 +66,7 @@ mod inventory;
 mod open;
 mod package_contracts;
 pub mod phase_policy_denial;
+pub mod qualification_reconciliation;
 mod removal;
 pub mod resource_attempt_result;
 mod set_inventory;
@@ -313,10 +314,17 @@ impl ArtifactStateStore {
     /// Atomically appends an activation decision and changes the active role pointer
     /// after revalidating all durable evidence inside the transaction.
     ///
+    /// Legacy v1 activation is deauthorized for [`ArtifactRole::Generation`]; use
+    /// schema-20 generation activation via
+    /// [`Self::transact_generation_activation_decision_v1`] instead. Non-generation
+    /// legacy roles remain supported.
+    ///
     /// # Errors
     ///
-    /// Returns [`StoreError`] when any required record is absent, invalidated,
-    /// inconsistent, conflicting, corrupt, or cannot be committed atomically.
+    /// Returns [`StoreError::LegacyGenerationActivationDeauthorized`] for
+    /// [`ArtifactRole::Generation`], or [`StoreError`] when any required record is
+    /// absent, invalidated, inconsistent, conflicting, corrupt, or cannot be
+    /// committed atomically.
     pub fn activate(
         &mut self,
         activation_id: ActivationId,
@@ -324,6 +332,9 @@ impl ArtifactStateStore {
         verified_installed: &InstalledArtifact,
         qualification_id: &QualificationId,
     ) -> StoreResult<ActiveArtifactBinding> {
+        if role == ArtifactRole::Generation {
+            return Err(StoreError::LegacyGenerationActivationDeauthorized);
+        }
         verified_installed
             .validate()
             .map_err(StoreError::InvalidInstallation)?;

@@ -13,6 +13,8 @@ use crate::store::generation_qualification_invalidation::GenerationQualification
 use crate::store::generation_qualification_record::tests::support as rejected_qualification;
 use crate::{StoreError, WriteDisposition};
 
+#[path = "tests/cold.rs"]
+mod cold;
 #[path = "tests/support.rs"]
 mod support;
 use support::{QualifiedSession, activate_pair, qualified_session};

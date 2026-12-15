@@ -27,6 +27,7 @@ pub mod effective_runtime_state_observation;
 mod generation_api;
 mod generation_effective_package;
 mod generation_evidence_bundle;
+mod generation_operation_authority;
 mod generation_system_policy;
 mod grounded;
 mod installed_ollama_import;
@@ -84,7 +85,10 @@ pub use artifact_repository::{
     ArtifactRepositoryRemovalResult, ArtifactRepositorySchemaInspection,
     ArtifactRepositorySchemaStatus, ArtifactRepositorySetImportResult,
     ArtifactRepositorySetReconciliationResult, ArtifactRepositorySetRemovalResult,
-    ArtifactSetInstallationKey,
+    ArtifactSetInstallationKey, GenerationBindingInspection, LegacyV1GenerationBindingSummary,
+    QualificationInterruptionCloseoutDisposition, QualificationInterruptionCloseoutError,
+    QualificationInterruptionCloseoutRequest, QualificationInterruptionCloseoutResult,
+    Schema20ActiveGenerationState,
 };
 pub use artifact_set_import::{
     ArtifactSetImportDisposition, ArtifactSetImportError, ArtifactSetImportLimits,
@@ -144,6 +148,9 @@ pub use rewrite_engine::{
     LinkSkip, ProtectionError, SIGNED_QUERY_REASON, STYLE_DISTANCE_NOTICE, SignatureIndicatorEntry,
     StyleDistance, StyleFeature, StyleSampleProfile, clean_links, inventory_links,
     link_rule_catalog, signed_query_indicators,
+};
+pub use rewrite_model_store::{
+    ActiveGenerationBindingLoadError, VerifiedActiveGenerationBindingSnapshot,
 };
 pub use rewrite_text_adapter::{
     CarrierPresence, ControlCounts, DecodedTagMapping, InvisibleInventoryDetail, InvisibleLocation,

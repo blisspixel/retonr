@@ -57,7 +57,7 @@ pub enum CandidateActivationAdmissionError {
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]
-enum AttemptDirectory {
+pub(super) enum AttemptDirectory {
     Absent,
     Empty,
     ExactBundle,
@@ -103,7 +103,7 @@ impl CandidateGenerationEvidenceRepository {
     }
 }
 
-fn check_gate(
+pub(super) fn check_gate(
     deadline: Instant,
     cancellation: &CancellationToken,
 ) -> Result<(), CandidateActivationAdmissionError> {
@@ -132,7 +132,7 @@ fn require_clear_staging(
     }
 }
 
-fn attempt_directory(
+pub(super) fn attempt_directory(
     repository: &CandidateGenerationEvidenceRepository,
     plan_id: &GenerationQualificationPlanId,
     attempt: &CandidateGenerationAttemptAdmissionV1,
@@ -208,7 +208,7 @@ fn classify_attempt_directory(
     })
 }
 
-fn decide_attempt(
+pub(super) fn decide_attempt(
     attempt: &CandidateGenerationAttemptAdmissionV1,
     directory: AttemptDirectory,
 ) -> Result<(), CandidateActivationAdmissionError> {
@@ -241,7 +241,7 @@ fn decide_attempt(
     }
 }
 
-fn require_no_unplanned_attempt_directories(
+pub(super) fn require_no_unplanned_attempt_directories(
     repository: &CandidateGenerationEvidenceRepository,
     plan_id: &GenerationQualificationPlanId,
     attempts: &[CandidateGenerationAttemptAdmissionV1],
@@ -306,7 +306,7 @@ fn child_directory(
         .map_err(|error| map_inventory_error(&error))
 }
 
-fn list_children(
+pub(super) fn list_children(
     directory: &crate::artifact_storage::PinnedDirectory,
     maximum_entries: usize,
     cancellation: &CancellationToken,
@@ -335,7 +335,7 @@ fn map_inventory_error(error: &ArtifactInventoryError) -> CandidateActivationAdm
     }
 }
 
-fn map_repository_error(
+pub(super) fn map_repository_error(
     error: &CandidateGenerationEvidenceRepositoryError,
 ) -> CandidateActivationAdmissionError {
     match error {

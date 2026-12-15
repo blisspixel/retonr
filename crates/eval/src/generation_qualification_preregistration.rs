@@ -5,6 +5,7 @@ mod draft;
 mod prepared;
 mod pretraffic_terminalization;
 mod projected;
+mod recovery;
 mod repository;
 
 pub use active::{
@@ -42,6 +43,11 @@ pub use pretraffic_terminalization::{
     GenerationQualificationPretrafficTerminalizationError,
 };
 pub use projected::ProjectedGenerationQualificationOperation;
+pub use recovery::{
+    QualificationBoundedRecoveryReceipt, QualificationRecoveryStagingPolicy,
+    clean_qualification_staging, inspect_qualification_plan, inspect_qualification_reconciliation,
+    recover_interrupted_qualification_plan,
+};
 pub(crate) use repository::ActivationRepositoryError;
 pub use repository::{
     GenerationQualificationPreregistrationOpenError,

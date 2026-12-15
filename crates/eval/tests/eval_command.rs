@@ -463,15 +463,13 @@ fn complete_generative_baseline_fails_closed_without_a_recovered_binding() {
         .stderr(predicate::str::contains("Hello world").not());
 }
 
-fn activate_fake_generation(data: &Path) -> (ArtifactId, Digest) {
+fn seed_legacy_v1_generation(data: &Path) -> (ArtifactId, Digest) {
     use rewrite_app::{ArtifactImportLimits, ArtifactRepository, OfflineArtifactImportRequest};
     use rewrite_model::{
         ARTIFACT_MANIFEST_SCHEMA_VERSION, ActivationId, ArtifactManifest, ArtifactRole,
-        ArtifactSource, DeclaredCapabilities, HardwareTier, InstalledArtifact, LicenseDecision,
-        LicenseRecord, QUALIFICATION_SCHEMA_VERSION, QualificationRecord, QualificationStatus,
-        RuntimeIdentity,
+        ArtifactSource, DeclaredCapabilities, InstalledArtifact, LicenseRecord,
     };
-    use rewrite_model_store::ArtifactStateStore;
+    use rewrite_model_store::{ArtifactStateStore, StoreError};
     use rewrite_types::CancellationToken;
 
     const ARTIFACT_BYTES: &[u8] = b"eval-conformance-baseline";
@@ -523,7 +521,46 @@ fn activate_fake_generation(data: &Path) -> (ArtifactId, Digest) {
         byte_size: u64::try_from(ARTIFACT_BYTES.len()).expect("fixture size"),
         storage_key: format!("artifacts/{}", digest.as_str()),
     };
-    let qualification = QualificationRecord {
+    let qualification = legacy_qualification_fixture(&artifact_id, &digest);
+    let qualification_id = qualification
+        .qualification_id()
+        .expect("fixture qualification");
+    let db_path = data.join("artifact-state.sqlite3");
+    let mut store =
+        ArtifactStateStore::open_existing_writable_exact(&db_path).expect("open writable store");
+    store
+        .put_qualification(&qualification)
+        .expect("store qualification");
+    assert!(matches!(
+        store.activate(
+            ActivationId::from_digest(Digest::sha256(b"eval-conformance")),
+            ArtifactRole::Generation,
+            &installed,
+            &qualification_id,
+        ),
+        Err(StoreError::LegacyGenerationActivationDeauthorized)
+    ));
+    drop(store);
+
+    insert_legacy_v1_binding_row(
+        &db_path,
+        artifact_id.digest().as_str(),
+        digest.as_str(),
+        qualification_id.digest().as_str(),
+    );
+    (artifact_id, digest)
+}
+
+fn legacy_qualification_fixture(
+    artifact_id: &ArtifactId,
+    digest: &Digest,
+) -> rewrite_model::QualificationRecord {
+    use rewrite_model::{
+        ArtifactRole, HardwareTier, LicenseDecision, QUALIFICATION_SCHEMA_VERSION,
+        QualificationRecord, QualificationStatus, RuntimeIdentity,
+    };
+
+    QualificationRecord {
         schema_version: QUALIFICATION_SCHEMA_VERSION,
         artifact_id: artifact_id.clone(),
         artifact_digest: digest.clone(),
@@ -546,32 +583,37 @@ fn activate_fake_generation(data: &Path) -> (ArtifactId, Digest) {
         threshold_policy_digest: Digest::sha256(b"threshold"),
         license_decision: LicenseDecision::LocalUseOnly,
         status: QualificationStatus::Qualified,
-    };
-    let qualification_id = qualification
-        .qualification_id()
-        .expect("fixture qualification");
-    let mut store =
-        ArtifactStateStore::open_existing_writable_exact(&data.join("artifact-state.sqlite3"))
-            .expect("open writable store");
-    store
-        .put_qualification(&qualification)
-        .expect("store qualification");
-    store
-        .activate(
-            ActivationId::from_digest(Digest::sha256(b"eval-conformance")),
-            ArtifactRole::Generation,
-            &installed,
-            &qualification_id,
-        )
-        .expect("activate generation");
-    (artifact_id, digest)
+    }
+}
+
+fn insert_legacy_v1_binding_row(
+    db_path: &Path,
+    artifact_id: &str,
+    artifact_digest: &str,
+    qualification_id: &str,
+) {
+    use rusqlite::{Connection, params};
+
+    let conn = Connection::open(db_path).expect("open sqlite");
+    let record_json = serde_json::json!({
+        "role": "generation",
+        "artifact_id": artifact_id,
+        "artifact_digest": artifact_digest,
+        "qualification_id": qualification_id,
+    });
+    conn.execute(
+        "INSERT INTO active_bindings (role, artifact_id, qualification_id, record_json)
+         VALUES ('generation', ?1, ?2, ?3)",
+        params![artifact_id, qualification_id, record_json.to_string()],
+    )
+    .expect("seed historical legacy v1 binding row");
 }
 
 #[test]
-fn generative_baseline_runs_through_recovered_fake_conformance() {
+fn generative_baseline_fails_closed_for_legacy_v1_generation_binding() {
     let directory = tempdir().expect("temporary directory");
     let data = directory.path().join("data");
-    let (artifact_id, digest) = activate_fake_generation(&data);
+    let (artifact_id, digest) = seed_legacy_v1_generation(&data);
     let definition = directory.path().join("direct.json");
     fs::write(&definition, direct_prompt_definition(&artifact_id, &digest))
         .expect("write baseline definition");
@@ -601,12 +643,11 @@ fn generative_baseline_runs_through_recovered_fake_conformance() {
         .arg(&definition)
         .arg(suite)
         .assert()
-        .success()
-        .stdout(predicate::str::contains("\"kind\": \"direct_prompt\""))
-        .stdout(predicate::str::contains("\"backend\": \"fake\""))
-        .stdout(predicate::str::contains("\"unchanged\": 1"))
-        .stdout(predicate::str::contains("\"failed\": 0"))
-        .stdout(predicate::str::contains("Hello world").not());
+        .failure()
+        .stderr(predicate::str::contains(
+            "generative baseline requires an inference backend",
+        ))
+        .stderr(predicate::str::contains("Hello world").not());
 }
 
 #[test]
@@ -682,5 +723,124 @@ fn checked_in_suite_passes_with_bounded_workers() {
     assert_eq!(
         default_output, concurrent_output,
         "concurrent evaluation with --workers 4 must produce bit-for-bit identical output to serial"
+    );
+}
+
+#[test]
+fn project_smoke_and_project_editorial_run_offline_and_are_bit_identical() {
+    let smoke_first = Command::cargo_bin("rewrite-eval")
+        .expect("compiled evaluation runner")
+        .arg("--project-smoke")
+        .assert()
+        .success()
+        .stderr(predicate::str::is_empty())
+        .get_output()
+        .stdout
+        .clone();
+    let smoke_second = Command::cargo_bin("rewrite-eval")
+        .expect("compiled evaluation runner")
+        .arg("--project-smoke")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    assert_eq!(smoke_first, smoke_second);
+    let smoke_json: serde_json::Value =
+        serde_json::from_slice(&smoke_first).expect("parse smoke projection json");
+    assert_eq!(smoke_json["mode"], "stage_one_smoke");
+    assert_eq!(smoke_json["network"], "denied");
+    assert_eq!(smoke_json["production_approval"], "none");
+    assert_eq!(smoke_json["case_count"], 8);
+    assert_eq!(smoke_json["repetition_count"], 3);
+    assert_eq!(smoke_json["bit_identical_verified"], true);
+
+    let editorial_first = Command::cargo_bin("rewrite-eval")
+        .expect("compiled evaluation runner")
+        .arg("--project-editorial")
+        .assert()
+        .success()
+        .stderr(predicate::str::is_empty())
+        .get_output()
+        .stdout
+        .clone();
+    let editorial_second = Command::cargo_bin("rewrite-eval")
+        .expect("compiled evaluation runner")
+        .arg("--project-editorial")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    assert_eq!(editorial_first, editorial_second);
+    let editorial_json: serde_json::Value =
+        serde_json::from_slice(&editorial_first).expect("parse editorial projection json");
+    assert_eq!(editorial_json["mode"], "editorial");
+    assert_eq!(editorial_json["network"], "denied");
+    assert_eq!(editorial_json["production_approval"], "none");
+    assert_eq!(
+        editorial_json["stage_two_editorial"]["bit_identical_verified"],
+        true
+    );
+    assert_eq!(
+        editorial_json["full_checked_in_editorial"]["bit_identical_verified"],
+        true
+    );
+    assert!(
+        editorial_json["full_checked_in_editorial"]["case_count"]
+            .as_u64()
+            .expect("case count")
+            >= editorial_json["stage_two_editorial"]["case_count"]
+                .as_u64()
+                .expect("stage two case count")
+    );
+}
+
+#[test]
+fn meaning_check_command_runs_offline_redacted_and_bit_identical_across_workers() {
+    let single = Command::cargo_bin("rewrite-eval")
+        .expect("compiled evaluation runner")
+        .args(["--meaning-check", "--workers", "1"])
+        .assert()
+        .success()
+        .stderr(predicate::str::is_empty())
+        .get_output()
+        .stdout
+        .clone();
+    let parallel = Command::cargo_bin("rewrite-eval")
+        .expect("compiled evaluation runner")
+        .args(["--meaning-check", "--workers", "4"])
+        .assert()
+        .success()
+        .stderr(predicate::str::is_empty())
+        .get_output()
+        .stdout
+        .clone();
+    assert_eq!(
+        single, parallel,
+        "--meaning-check output must be bit-identical across --workers 1 and --workers 4"
+    );
+
+    let text = String::from_utf8(single.clone()).expect("utf8 meaning-check output");
+    assert!(!text.contains("OrderService::submit_batch"));
+    assert!(!text.contains("Ren\u{00E9}e Vasquez"));
+    let json: serde_json::Value = serde_json::from_slice(&single).expect("parse meaning-check");
+    assert_eq!(json["summary"]["passed"], true);
+    assert_eq!(
+        json["provenance"]["execution_mode"],
+        "offline_pinned_fixture_replay"
+    );
+    assert_eq!(json["provenance"]["production_approval"], "none");
+    assert_eq!(
+        json["summary"]["flips_accepted_by_naive_similarity"],
+        json["summary"]["total_planted_flips"]
+    );
+    assert_eq!(
+        json["summary"]["flips_rejected_by_decoy_engine"],
+        json["summary"]["total_planted_flips"]
+    );
+    assert_eq!(
+        json["summary"]["flips_rejected_by_claim_engine"],
+        json["summary"]["total_planted_flips"]
     );
 }

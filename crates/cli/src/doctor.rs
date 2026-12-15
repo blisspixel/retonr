@@ -5,14 +5,19 @@ use std::{fmt::Write as _, path::PathBuf, process::ExitCode};
 use rewrite_app::{
     ArtifactRepository, ArtifactRepositoryError, ArtifactRepositoryPendingOperations,
     ArtifactRepositorySchemaInspection, ArtifactRepositorySchemaStatus,
+    QualificationRecoveryAction,
 };
 use rewrite_types::{CancellationToken, MARKING_ASSURANCE_UNRESOLVED};
 use serde::Serialize;
 
+use crate::active_generation::ActiveGenerationSummary;
 use crate::contract::{CommandName, EXIT_COMPATIBILITY, EXIT_OPERATIONAL, EXIT_RECOVERY_REQUIRED};
 use crate::failure::RunFailure;
 use crate::identity::ProductIdentity;
-use crate::model::ModelOutput;
+use crate::model::{
+    ModelOutput, QualificationPlanSummaryDto, QualificationStagingSummaryDto,
+    summarize_qualification_plans, write_qualification_text,
+};
 
 const MAXIMUM_STATE_ENTRIES: usize = 4_096;
 
@@ -69,17 +74,10 @@ fn inspect_repository(path: PathBuf) -> Result<RepositoryReport, RunFailure> {
 fn active_generation(
     repository: &ArtifactRepository,
 ) -> Result<ActiveGenerationSummary, RunFailure> {
-    match repository.active_generation_binding() {
-        Ok(Some(binding)) => Ok(ActiveGenerationSummary {
-            status: "present",
-            artifact_id: Some(binding.artifact_id.digest().as_str().to_owned()),
-        }),
-        Ok(None) => Ok(ActiveGenerationSummary {
-            status: "absent",
-            artifact_id: None,
-        }),
-        Err(error) => Err(map_inspect_error(&error)),
-    }
+    repository
+        .inspect_generation_binding()
+        .map(|inspection| ActiveGenerationSummary::from_inspection(&inspection))
+        .map_err(|error| map_inspect_error(&error))
 }
 
 fn recovery_actions(
@@ -98,6 +96,9 @@ fn recovery_actions(
             }
             if pending.artifact_set_removals != "0" {
                 actions.push("model.recover_set_removal");
+            }
+            for action in &pending.qualification_recovery_actions {
+                actions.push(*action);
             }
             actions
         }
@@ -167,14 +168,19 @@ impl DoctorReport {
                 pending.artifact_removals, pending.artifact_set_removals
             )
             .expect("writing to a String cannot fail");
+            let actionable = pending
+                .qualification_plans
+                .parse::<usize>()
+                .unwrap_or_default();
+            write_qualification_text(
+                &mut text,
+                actionable,
+                &pending.qualification_staging,
+                &pending.qualification_plan_details,
+            );
         }
         if let Some(active) = &self.repository.active_generation {
-            writeln!(text, "active_generation: {}", active.status)
-                .expect("writing to a String cannot fail");
-            if let Some(artifact_id) = &active.artifact_id {
-                writeln!(text, "active_generation_artifact_id: {artifact_id}")
-                    .expect("writing to a String cannot fail");
-            }
+            active.write_text(&mut text);
         }
         let actions = if self.repository.recovery_actions.is_empty() {
             "none".to_owned()
@@ -203,22 +209,32 @@ struct RepositoryReport {
 struct PendingOperationsSummary {
     artifact_removals: String,
     artifact_set_removals: String,
+    qualification_plans: String,
+    qualification_staging: QualificationStagingSummaryDto,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    qualification_plan_details: Vec<QualificationPlanSummaryDto>,
+    #[serde(skip)]
+    qualification_recovery_actions: Vec<&'static str>,
 }
 
 impl PendingOperationsSummary {
     fn from_pending(pending: &ArtifactRepositoryPendingOperations) -> Self {
+        let reconciliation = &pending.qualification_reconciliation;
         Self {
             artifact_removals: pending.artifact_removals.len().to_string(),
             artifact_set_removals: pending.artifact_set_removals.len().to_string(),
+            qualification_plans: reconciliation.actionable_plans().count().to_string(),
+            qualification_staging: QualificationStagingSummaryDto::from_inspection(
+                &reconciliation.staging,
+            ),
+            qualification_plan_details: summarize_qualification_plans(reconciliation),
+            qualification_recovery_actions: reconciliation
+                .recommended_actions()
+                .into_iter()
+                .map(QualificationRecoveryAction::as_str)
+                .collect(),
         }
     }
-}
-
-#[derive(Serialize)]
-struct ActiveGenerationSummary {
-    status: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    artifact_id: Option<String>,
 }
 
 impl RepositoryReport {
@@ -278,6 +294,7 @@ impl RepositoryStatus {
 #[cfg(test)]
 mod tests {
     use super::{PendingOperationsSummary, RepositoryStatus, recovery_actions};
+    use crate::model::QualificationStagingSummaryDto;
 
     #[test]
     fn every_repository_status_has_a_stable_name() {
@@ -318,12 +335,22 @@ mod tests {
             recovery_actions(RepositoryStatus::MigrationRequired, None),
             ["model.migrate"]
         );
+        let clean_staging = QualificationStagingSummaryDto {
+            status: "not_initialized",
+            orphaned_entries: "0".to_owned(),
+            unsafe_entries: "0".to_owned(),
+            storage_root_id: None,
+        };
         assert_eq!(
             recovery_actions(
                 RepositoryStatus::Current,
                 Some(&PendingOperationsSummary {
                     artifact_removals: "0".to_owned(),
                     artifact_set_removals: "0".to_owned(),
+                    qualification_plans: "0".to_owned(),
+                    qualification_staging: clean_staging.clone(),
+                    qualification_plan_details: Vec::new(),
+                    qualification_recovery_actions: Vec::new(),
                 })
             ),
             [] as [&str; 0]
@@ -334,9 +361,21 @@ mod tests {
                 Some(&PendingOperationsSummary {
                     artifact_removals: "1".to_owned(),
                     artifact_set_removals: "2".to_owned(),
+                    qualification_plans: "1".to_owned(),
+                    qualification_staging: clean_staging,
+                    qualification_plan_details: Vec::new(),
+                    qualification_recovery_actions: vec![
+                        "qualification.closeout_interrupted",
+                        "qualification.clean_staging",
+                    ],
                 })
             ),
-            ["model.recover_removal", "model.recover_set_removal"]
+            [
+                "model.recover_removal",
+                "model.recover_set_removal",
+                "qualification.closeout_interrupted",
+                "qualification.clean_staging",
+            ]
         );
     }
 }

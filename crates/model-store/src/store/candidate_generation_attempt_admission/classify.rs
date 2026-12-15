@@ -15,6 +15,20 @@ pub(super) fn read_admissions(
     planned_attempt_ids: &[PlannedCandidateAttemptId],
     storage_root_id: &CandidateGenerationEvidenceStorageRootId,
 ) -> StoreResult<Vec<CandidateGenerationAttemptAdmissionV1>> {
+    read_admissions_optional_root(
+        connection,
+        plan_id,
+        planned_attempt_ids,
+        Some(storage_root_id),
+    )
+}
+
+pub(crate) fn read_admissions_optional_root(
+    connection: &Connection,
+    plan_id: &GenerationQualificationPlanId,
+    planned_attempt_ids: &[PlannedCandidateAttemptId],
+    storage_root_id: Option<&CandidateGenerationEvidenceStorageRootId>,
+) -> StoreResult<Vec<CandidateGenerationAttemptAdmissionV1>> {
     require_exact_plan_order(connection, plan_id, planned_attempt_ids)?;
     require_closed_attempt_scope(connection, plan_id)?;
     require_no_orphaned_completion_rows(connection)?;
@@ -236,7 +250,7 @@ fn classify_attempt(
     connection: &Connection,
     plan_id: &GenerationQualificationPlanId,
     attempt_id: &PlannedCandidateAttemptId,
-    storage_root_id: &CandidateGenerationEvidenceStorageRootId,
+    storage_root_id: Option<&CandidateGenerationEvidenceStorageRootId>,
     facts: &AttemptFacts,
 ) -> StoreResult<CandidateGenerationAttemptAdmissionV1> {
     let class = coarse_class(facts);

@@ -12,9 +12,12 @@ use rusqlite::TransactionBehavior;
 use super::{ArtifactStateStore, WriteDisposition};
 use crate::StoreError;
 
+mod cold;
 mod parents;
 mod read;
 mod write;
+
+pub use cold::{ActiveGenerationBindingLoadError, VerifiedActiveGenerationBindingSnapshot};
 
 /// Borrowed generation-activation transition to store.
 #[derive(Clone, Copy)]
@@ -197,6 +200,39 @@ impl ArtifactStateStore {
             Ok(present)
         } else {
             Err(StoreError::CorruptRecord)
+        }
+    }
+
+    /// Cold-loads and cross-validates the active generation binding in slot 1
+    /// without caller-supplied expected records.
+    ///
+    /// Returns `Ok(None)` when slot 1 is empty, and `Ok(Some(snapshot))` when
+    /// slot 1, its authorizing `Activate` decision, its `Qualified` qualification
+    /// record, the absence of invalidations, and the recursively reloaded
+    /// `GenerationSystemRecordV1` foundation all agree. The returned snapshot
+    /// grants no launch, runtime, request, or live-use authority.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ActiveGenerationBindingLoadError::QualificationInvalidated`]
+    /// when the bound qualification has been invalidated,
+    /// [`ActiveGenerationBindingLoadError::CorruptRecord`] when cross-table rows,
+    /// canonical bytes, or digests disagree,
+    /// [`ActiveGenerationBindingLoadError::MissingParent`] when a referenced
+    /// parent row is absent, or [`ActiveGenerationBindingLoadError::Database`]
+    /// on storage failure.
+    pub fn load_active_generation_binding_v1(
+        &self,
+    ) -> Result<Option<VerifiedActiveGenerationBindingSnapshot>, ActiveGenerationBindingLoadError>
+    {
+        let before = self.connection.total_changes();
+        let transaction = self.connection.unchecked_transaction()?;
+        let snapshot = cold::load_active_binding_cold(&transaction)?;
+        transaction.commit()?;
+        if self.connection.total_changes() == before {
+            Ok(snapshot)
+        } else {
+            Err(ActiveGenerationBindingLoadError::CorruptRecord)
         }
     }
 }

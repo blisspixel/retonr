@@ -16,7 +16,7 @@ fn indexed_binding_corruption_blocks_reads_recovery_and_removal() {
     store
         .activate(
             ActivationId::from_digest(Digest::sha256(b"activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         )
@@ -28,7 +28,7 @@ fn indexed_binding_corruption_blocks_reads_recovery_and_removal() {
     store
         .connection()
         .execute(
-            "UPDATE active_bindings SET artifact_id = ?1 WHERE role = 'generation'",
+            "UPDATE active_bindings SET artifact_id = ?1 WHERE role = 'embedding'",
             [Digest::sha256(b"other").as_str()],
         )
         .expect("corrupt indexed artifact identity");
@@ -38,7 +38,7 @@ fn indexed_binding_corruption_blocks_reads_recovery_and_removal() {
         .expect("restore foreign keys");
 
     assert!(matches!(
-        store.active_binding(ArtifactRole::Generation, |_| true),
+        store.active_binding(ArtifactRole::Embedding, |_| true),
         Err(StoreError::CorruptRecord)
     ));
     assert!(matches!(

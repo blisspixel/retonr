@@ -16,6 +16,7 @@ mod evidence;
 mod installation;
 mod integrity;
 mod inventory;
+mod legacy_deauthorization;
 mod open;
 mod open_schema;
 mod removal;
@@ -53,7 +54,7 @@ fn fixture() -> Fixture {
                 text_digest: Digest::sha256(b"license"),
             }],
             declared_capabilities: DeclaredCapabilities {
-                roles: vec![ArtifactRole::Generation],
+                roles: vec![ArtifactRole::Embedding],
                 languages: vec!["en".to_owned()],
                 context_tokens: Some(8_192),
             },
@@ -79,7 +80,7 @@ fn fixture() -> Fixture {
                 memory_mib: 8_192,
                 accelerator: "none".to_owned(),
             },
-            supported_roles: vec![ArtifactRole::Generation],
+            supported_roles: vec![ArtifactRole::Embedding],
             source_byte_limit: 4_096,
             context_token_limit: 8_192,
             prompt_template_digest: Digest::sha256(b"prompt"),
@@ -123,7 +124,7 @@ fn persists_and_recovers_an_exact_active_binding() {
         let binding = store
             .activate(
                 ActivationId::from_digest(Digest::sha256(b"activation-1")),
-                ArtifactRole::Generation,
+                ArtifactRole::Embedding,
                 &fixture.installed,
                 &qualification_id(&fixture),
             )
@@ -192,7 +193,7 @@ fn conflicting_activation_rolls_back_without_moving_the_pointer() {
     let first = store
         .activate(
             activation_id.clone(),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         )
@@ -200,7 +201,7 @@ fn conflicting_activation_rolls_back_without_moving_the_pointer() {
     assert!(matches!(
         store.activate(
             activation_id,
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         ),
@@ -208,7 +209,7 @@ fn conflicting_activation_rolls_back_without_moving_the_pointer() {
     ));
     assert_eq!(
         store
-            .active_binding(ArtifactRole::Generation, |_| true)
+            .active_binding(ArtifactRole::Embedding, |_| true)
             .expect("read active binding"),
         Some(first)
     );
@@ -224,7 +225,7 @@ fn failure_after_decision_insert_rolls_back_the_complete_activation() {
     let first = store
         .activate(
             ActivationId::from_digest(Digest::sha256(b"activation-1")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         )
@@ -243,7 +244,7 @@ fn failure_after_decision_insert_rolls_back_the_complete_activation() {
     assert!(matches!(
         store.activate(
             ActivationId::from_digest(Digest::sha256(b"activation-2")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         ),
@@ -251,7 +252,7 @@ fn failure_after_decision_insert_rolls_back_the_complete_activation() {
     ));
     assert_eq!(
         store
-            .active_binding(ArtifactRole::Generation, |_| true)
+            .active_binding(ArtifactRole::Embedding, |_| true)
             .expect("read old binding"),
         Some(first)
     );
@@ -274,7 +275,7 @@ fn invalidation_clears_the_pointer_and_prevents_reactivation() {
     store
         .activate(
             ActivationId::from_digest(Digest::sha256(b"activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         )
@@ -287,14 +288,14 @@ fn invalidation_clears_the_pointer_and_prevents_reactivation() {
         .expect("invalidate");
     assert!(
         store
-            .active_binding(ArtifactRole::Generation, |_| true)
+            .active_binding(ArtifactRole::Embedding, |_| true)
             .expect("read state")
             .is_none()
     );
     assert!(matches!(
         store.activate(
             ActivationId::from_digest(Digest::sha256(b"activation-2")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         ),
@@ -312,7 +313,7 @@ fn removal_cannot_orphan_an_active_binding() {
     store
         .activate(
             ActivationId::from_digest(Digest::sha256(b"activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         )
@@ -329,7 +330,7 @@ fn removal_cannot_orphan_an_active_binding() {
     store
         .deactivate(
             ActivationId::from_digest(Digest::sha256(b"deactivation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
         )
         .expect("deactivate");
     store
@@ -347,17 +348,17 @@ fn recovery_fails_closed_on_a_tampered_binding() {
     let mut binding = store
         .activate(
             ActivationId::from_digest(Digest::sha256(b"activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         )
         .expect("activate");
-    binding.role = ArtifactRole::Embedding;
+    binding.role = ArtifactRole::SpeechRecognition;
     let tampered = serde_json::to_string(&binding).expect("serialize tampered binding");
     store
         .connection()
         .execute(
-            "UPDATE active_bindings SET record_json = ?1 WHERE role = 'generation'",
+            "UPDATE active_bindings SET record_json = ?1 WHERE role = 'embedding'",
             [tampered],
         )
         .expect("tamper fixture");
@@ -379,7 +380,7 @@ fn activation_and_recovery_require_current_byte_verification() {
     assert!(matches!(
         store.activate(
             ActivationId::from_digest(Digest::sha256(b"stale-activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &stale,
             &qualification_id(&fixture),
         ),
@@ -388,7 +389,7 @@ fn activation_and_recovery_require_current_byte_verification() {
     store
         .activate(
             ActivationId::from_digest(Digest::sha256(b"activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         )
@@ -421,7 +422,7 @@ fn activation_rejects_qualification_content_changed_under_an_existing_id() {
     assert!(matches!(
         store.activate(
             ActivationId::from_digest(Digest::sha256(b"activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &stored_id,
         ),
@@ -459,7 +460,7 @@ fn activation_rejects_an_invalidation_changed_under_indexed_columns() {
     assert!(matches!(
         store.activate(
             ActivationId::from_digest(Digest::sha256(b"activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &stored_id,
         ),

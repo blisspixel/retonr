@@ -18,10 +18,10 @@ const BINDING_COLUMNS: &str = "active_generation_binding_id,
 
 pub(super) struct DecisionRow {
     pub(super) id: String,
-    action: String,
-    qualification: Option<String>,
-    target: Option<String>,
-    bytes: Vec<u8>,
+    pub(super) action: String,
+    pub(super) qualification: Option<String>,
+    pub(super) target: Option<String>,
+    pub(super) bytes: Vec<u8>,
 }
 
 impl DecisionRow {
@@ -34,10 +34,10 @@ impl DecisionRow {
 
 pub(super) struct BindingRow {
     pub(super) id: String,
-    decision: String,
-    qualification: String,
-    target: String,
-    bytes: Vec<u8>,
+    pub(super) decision: String,
+    pub(super) qualification: String,
+    pub(super) target: String,
+    pub(super) bytes: Vec<u8>,
 }
 
 pub(super) fn load_decision(

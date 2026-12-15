@@ -9,17 +9,19 @@ use rewrite_engine::{
     ClaimShadowObserver, PreparedCandidateGenerator, ProtectedKind, ProtectionError,
     ProtectionPlan, validate_rewrite_options,
 };
+#[cfg(any(test, feature = "test-support"))]
+use rewrite_grounded::{GROUNDED_POLICY_SCHEMA_VERSION, GroundedPolicy};
 use rewrite_grounded::{
-    GROUNDED_POLICY_SCHEMA_VERSION, GroundedError, GroundedPolicy, GroundedRequest,
-    GroundedSentinel, GroundedSentinelKind, GroundedStrategy, GroundedTrace,
+    GroundedError, GroundedRequest, GroundedSentinel, GroundedSentinelKind, GroundedStrategy,
+    GroundedTrace,
 };
 use rewrite_inference::{
-    CONFORMANCE_BACKEND_ID, ConformanceInferenceBackend, InferenceBackend, InferenceErrorKind,
-    OperationContext, ReasoningPolicy, SamplingParameters, candidate_output_contract,
+    ConformanceInferenceBackend, InferenceBackend, InferenceErrorKind, OperationContext,
 };
-use rewrite_model::{
-    ActiveArtifactBinding, ArtifactId, ArtifactRole, LicenseDecision, QualificationStatus,
-};
+#[cfg(any(test, feature = "test-support"))]
+use rewrite_inference::{ReasoningPolicy, SamplingParameters, candidate_output_contract};
+use rewrite_model::ArtifactId;
+use rewrite_model_store::VerifiedActiveGenerationBindingSnapshot;
 use rewrite_text_adapter::{ParsedTextDocument, TextAdapter};
 use rewrite_types::{
     CancellationToken, EditLevel, GENERATION_PROVENANCE_SCHEMA_VERSION, GeneratedCandidate,
@@ -31,7 +33,7 @@ use rewrite_types::{
 use crate::{
     AppError, ArtifactRepository, ArtifactRepositoryErrorKind, CandidateCheckResult,
     ClaimExtractionContext, ClaimExtractionError, ClaimShadowJoinBinding, ClaimShadowJoinService,
-    PreparedClaimShadowSet, run_plain_text_transaction,
+    PreparedClaimShadowSet, Schema20ActiveGenerationState, run_plain_text_transaction,
 };
 
 /// Owned plain-text input for grounded local rewriting.
@@ -117,6 +119,52 @@ pub struct AttachedConformanceRewrite {
 }
 
 impl AttachedConformanceRewrite {
+    /// Constructs an in-process fake-backend conformance runner strictly for
+    /// tests and explicit conformance harnesses.
+    ///
+    /// Production code never invokes this seam and never accepts synthetic
+    /// fixtures or legacy v1 generation bindings.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AppError`] when the grounded policy or conformance backend
+    /// binding fails validation.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn for_conformance_test(
+        artifact_id: ArtifactId,
+        artifact_digest: rewrite_types::Digest,
+        runtime: rewrite_model::RuntimeIdentity,
+        source_byte_limit: u64,
+        context_token_limit: u32,
+    ) -> Result<Self, AppError> {
+        let output = candidate_output_contract();
+        let prompt_template = CONFORMANCE_PROMPT_TEMPLATE.to_owned();
+        let strategy = GroundedStrategy::new(GroundedPolicy {
+            schema_version: GROUNDED_POLICY_SCHEMA_VERSION,
+            artifact_id: artifact_id.clone(),
+            artifact_digest: artifact_digest.clone(),
+            prompt_template_digest: rewrite_types::Digest::sha256(prompt_template.as_bytes()),
+            prompt_template,
+            output,
+            candidate_count: 1,
+            source_byte_limit,
+            input_byte_limit: source_byte_limit.saturating_add(8_192),
+            context_token_limit,
+            output_token_limit: 256,
+            candidate_byte_limit: source_byte_limit,
+            sampling: SamplingParameters {
+                temperature: 0.0,
+                top_p: 1.0,
+                seed: Some(1),
+            },
+            reasoning: ReasoningPolicy::Disabled,
+        })?;
+        let backend =
+            ConformanceInferenceBackend::bind(artifact_id, artifact_digest, runtime, None)
+                .map_err(|_| AppError::GroundedRuntimeUnavailable)?;
+        Ok(Self { strategy, backend })
+    }
+
     /// Returns the bound in-process fake backend.
     #[must_use]
     pub fn backend(&self) -> &dyn InferenceBackend {
@@ -161,86 +209,60 @@ impl GroundedRewriteSelection {
         Err(AppError::GroundedUnavailable)
     }
 
-    /// Recovers one generation binding and attaches in-process fake conformance.
+    /// Evaluates schema-20 active generation preflight and fails closed until a
+    /// live generation operation authority exists on a supported host platform.
     ///
-    /// The path never starts a runtime, pulls a model, or opens a network path.
-    /// Only a recovered binding whose qualification names the retained fake
-    /// backend can attach. Claims stay unadmitted.
+    /// Production paths never start an unreviewed runtime, accept synthetic
+    /// fixtures, or promote historical legacy v1 generation bindings.
     ///
     /// # Errors
     ///
-    /// Returns [`AppError::GroundedUnavailable`] when no generation binding is
-    /// selected, [`AppError::GroundedSelectionMismatch`] when a requested
-    /// identity disagrees, [`AppError::GroundedRuntimeUnavailable`] when a
-    /// binding exists but the qualification is not the fake conformance
-    /// backend, or [`AppError::GroundedRepository`] when the repository cannot
-    /// be inspected.
+    /// Returns:
+    /// - [`AppError::GroundedUnavailable`] when no schema-20 active binding
+    ///   exists and no legacy v1 binding is present,
+    /// - [`AppError::GroundedLegacyBindingInactive`] when no schema-20 active
+    ///   binding exists and only an inactive legacy v1 binding is present,
+    /// - [`AppError::GroundedBindingInvalidated`] when the schema-20 binding's
+    ///   qualification has been invalidated,
+    /// - [`AppError::GroundedBindingCorrupt`] when the schema-20 binding failed
+    ///   cross-table integrity verification,
+    /// - [`AppError::GroundedSelectionMismatch`] when a requested artifact
+    ///   identity disagrees with the active binding,
+    /// - [`AppError::GroundedUnsupportedPlatform`] on non-Linux hosts where
+    ///   managed Linux isolation is unavailable,
+    /// - [`AppError::GroundedOperationAuthorityUnavailable`] when a valid
+    ///   schema-20 binding exists on Linux but production runtime policy is
+    ///   unreviewed and no live operation authority is attached,
+    /// - [`AppError::GroundedRepository`] when the repository cannot be opened.
     pub fn require_ready(
         data_directory: Option<&Path>,
         requested: Option<&ArtifactId>,
     ) -> Result<AttachedConformanceRewrite, AppError> {
-        let binding = Self::select(data_directory, requested)?;
-        let Some(data_directory) = data_directory else {
-            return Err(AppError::GroundedUnavailable);
-        };
-        let repository =
-            ArtifactRepository::new(data_directory).map_err(|_| AppError::GroundedRepository)?;
-        let qualification = repository
-            .generation_qualification(&binding.qualification_id)
-            .map_err(|_| AppError::GroundedRepository)?;
-        if qualification.runtime.backend != CONFORMANCE_BACKEND_ID {
-            return Err(AppError::GroundedRuntimeUnavailable);
-        }
-        if qualification.status != QualificationStatus::Qualified
-            || !qualification
-                .supported_roles
-                .contains(&ArtifactRole::Generation)
-            || qualification.license_decision == LicenseDecision::Rejected
+        let _snapshot = Self::select(data_directory, requested)?;
+        #[cfg(not(target_os = "linux"))]
         {
-            return Err(AppError::GroundedUnavailable);
+            Err(AppError::GroundedUnsupportedPlatform)
         }
-        let output = candidate_output_contract();
-        let prompt_template = CONFORMANCE_PROMPT_TEMPLATE.to_owned();
-        let strategy = GroundedStrategy::new(GroundedPolicy {
-            schema_version: GROUNDED_POLICY_SCHEMA_VERSION,
-            artifact_id: binding.artifact_id.clone(),
-            artifact_digest: binding.artifact_digest.clone(),
-            prompt_template_digest: rewrite_types::Digest::sha256(prompt_template.as_bytes()),
-            prompt_template,
-            output,
-            candidate_count: 1,
-            source_byte_limit: qualification.source_byte_limit,
-            input_byte_limit: qualification.source_byte_limit.saturating_add(8_192),
-            context_token_limit: qualification.context_token_limit,
-            output_token_limit: 256,
-            candidate_byte_limit: qualification.source_byte_limit,
-            sampling: SamplingParameters {
-                temperature: 0.0,
-                top_p: 1.0,
-                seed: Some(1),
-            },
-            reasoning: ReasoningPolicy::Disabled,
-        })?;
-        let backend = ConformanceInferenceBackend::bind(
-            binding.artifact_id,
-            binding.artifact_digest,
-            qualification.runtime,
-            None,
-        )
-        .map_err(|_| AppError::GroundedRuntimeUnavailable)?;
-        Ok(AttachedConformanceRewrite { strategy, backend })
+        #[cfg(target_os = "linux")]
+        {
+            Err(AppError::GroundedOperationAuthorityUnavailable)
+        }
     }
 
-    /// Recovers one active generation binding without attaching a runtime.
+    /// Cold-loads the active schema-20 generation binding without attaching a runtime.
+    ///
+    /// Historical legacy v1 generation bindings are reported as inactive and
+    /// never returned as active generation authority.
     ///
     /// # Errors
     ///
-    /// Returns [`AppError`] when no binding is selected, the requested identity
-    /// disagrees, or the repository cannot be inspected.
+    /// Returns [`AppError`] when no schema-20 binding is active, only an inactive
+    /// legacy v1 binding exists, the schema-20 binding is invalidated or corrupt,
+    /// the requested identity disagrees, or the repository cannot be inspected.
     pub fn select(
         data_directory: Option<&Path>,
         requested: Option<&ArtifactId>,
-    ) -> Result<ActiveArtifactBinding, AppError> {
+    ) -> Result<VerifiedActiveGenerationBindingSnapshot, AppError> {
         let Some(data_directory) = data_directory else {
             return if requested.is_some() {
                 Err(AppError::GroundedSelectionMismatch)
@@ -250,8 +272,8 @@ impl GroundedRewriteSelection {
         };
         let repository =
             ArtifactRepository::new(data_directory).map_err(|_| AppError::GroundedRepository)?;
-        let binding = match repository.active_generation_binding() {
-            Ok(binding) => binding,
+        let inspection = match repository.inspect_generation_binding() {
+            Ok(inspection) => inspection,
             Err(error) if error.kind() == ArtifactRepositoryErrorKind::NotInitialized => {
                 return if requested.is_some() {
                     Err(AppError::GroundedSelectionMismatch)
@@ -261,13 +283,30 @@ impl GroundedRewriteSelection {
             }
             Err(_) => return Err(AppError::GroundedRepository),
         };
-        match (binding, requested) {
-            (Some(binding), Some(artifact_id)) if artifact_id != &binding.artifact_id => {
-                Err(AppError::GroundedSelectionMismatch)
+        match inspection.schema_20 {
+            Schema20ActiveGenerationState::Active(snapshot) => {
+                if requested.is_some_and(|artifact_id| {
+                    artifact_id != snapshot.generation_system().model_artifact_id()
+                }) {
+                    Err(AppError::GroundedSelectionMismatch)
+                } else {
+                    Ok(*snapshot)
+                }
             }
-            (Some(binding), _) => Ok(binding),
-            (None, Some(_)) => Err(AppError::GroundedSelectionMismatch),
-            (None, None) => Err(AppError::GroundedUnavailable),
+            Schema20ActiveGenerationState::Absent => {
+                match (inspection.legacy_v1_generation, requested) {
+                    (Some(legacy), Some(artifact_id)) if artifact_id == &legacy.artifact_id => {
+                        Err(AppError::GroundedLegacyBindingInactive)
+                    }
+                    (Some(_), None) => Err(AppError::GroundedLegacyBindingInactive),
+                    (_, Some(_)) => Err(AppError::GroundedSelectionMismatch),
+                    (None, None) => Err(AppError::GroundedUnavailable),
+                }
+            }
+            Schema20ActiveGenerationState::Invalidated { .. } => {
+                Err(AppError::GroundedBindingInvalidated)
+            }
+            Schema20ActiveGenerationState::Corrupt => Err(AppError::GroundedBindingCorrupt),
         }
     }
 

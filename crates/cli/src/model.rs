@@ -2,15 +2,12 @@ use std::{path::PathBuf, process::ExitCode};
 
 use clap::{Args, Subcommand};
 use rewrite_app::{
-    ArtifactImportLimits, ArtifactInstallationKey, ArtifactInventoryLimits,
-    ArtifactReconciliationLimits, ArtifactRemovalLimits, ArtifactRepository,
-    ArtifactRepositoryMigrationLimits, ArtifactSetImportLimits, ArtifactSetInventoryLimits,
-    ArtifactSetReconciliationLimits, ArtifactSetRemovalLimits, OfflineArtifactImportRequest,
+    ArtifactInstallationKey, ArtifactRepository, OfflineArtifactImportRequest,
     OfflineArtifactSetImportRequest,
 };
-use rewrite_model::MAX_ARTIFACT_SET_MEMBERS;
 use rewrite_types::CancellationToken;
 
+use crate::active_generation::ActiveGenerationSummary;
 use crate::contract::{
     ArtifactIdArgument, CommandName, InstallationGeneration, MAX_MANIFEST_BYTES,
     read_manifest_bounded, read_set_manifest_bounded,
@@ -19,18 +16,20 @@ use crate::contract::{
 mod catalog;
 mod device_evidence;
 mod error;
+mod limits;
 mod output;
 
 pub(crate) use error::ModelFailure;
+use limits::{
+    MAXIMUM_STATE_ENTRIES, import_limits, inventory_limits, migration_limits,
+    reconciliation_limits, removal_limits, set_import_limits, set_inventory_limits,
+    set_reconciliation_limits, set_removal_limits,
+};
 pub(crate) use output::ModelOutput;
-
-const MAXIMUM_ARTIFACT_BYTES: u64 = 256 * 1024 * 1024 * 1024;
-const MAXIMUM_STORAGE_ENTRIES: usize = 4_096;
-const MAXIMUM_STATE_ENTRIES: usize = 4_096;
-const MAXIMUM_TOTAL_VERIFICATION_BYTES: u64 = 512 * 1024 * 1024 * 1024;
-const MAXIMUM_MIGRATION_STATE_BYTES: u64 = 1024 * 1024 * 1024;
-const MAXIMUM_MIGRATION_REPOSITORY_ENTRIES: usize = 4_096;
-const MAXIMUM_SET_TREE_ENTRIES: usize = 8_192;
+pub(crate) use output::pending::{
+    QualificationPlanSummaryDto, QualificationStagingSummaryDto, summarize_qualification_plans,
+    write_qualification_text,
+};
 
 /// Offline managed-model operations.
 #[derive(Debug, Subcommand)]
@@ -357,7 +356,11 @@ fn inventory(
     let report = repository
         .inventory(inventory_limits(), cancellation)
         .map_err(|error| ModelFailure::repository(CommandName::ModelInventory, &error))?;
-    let output = ModelOutput::inventory(report);
+    let inspection = repository
+        .inspect_generation_binding()
+        .map_err(|error| ModelFailure::repository(CommandName::ModelInventory, &error))?;
+    let active_generation = ActiveGenerationSummary::from_inspection(&inspection);
+    let output = ModelOutput::inventory(report, active_generation);
     let exit_code = if args.fail_on_findings && output.has_findings() {
         ExitCode::from(crate::contract::EXIT_POLICY)
     } else {
@@ -374,7 +377,11 @@ fn inventory_set(
     let report = repository
         .inventory_set(set_inventory_limits(), cancellation)
         .map_err(|error| ModelFailure::repository(CommandName::ModelInventorySet, &error))?;
-    let output = ModelOutput::set_inventory(report);
+    let inspection = repository
+        .inspect_generation_binding()
+        .map_err(|error| ModelFailure::repository(CommandName::ModelInventorySet, &error))?;
+    let active_generation = ActiveGenerationSummary::from_inspection(&inspection);
+    let output = ModelOutput::set_inventory(report, active_generation);
     let exit_code = if args.fail_on_findings && output.has_findings() {
         ExitCode::from(crate::contract::EXIT_POLICY)
     } else {
@@ -509,84 +516,5 @@ impl SetSelectionArgs {
             self.installation_generation.get(),
         )
         .map_err(|error| ModelFailure::repository(command, &error))
-    }
-}
-
-const fn import_limits() -> ArtifactImportLimits {
-    ArtifactImportLimits {
-        maximum_artifact_bytes: MAXIMUM_ARTIFACT_BYTES,
-        maximum_storage_entries: MAXIMUM_STORAGE_ENTRIES,
-    }
-}
-
-const fn set_import_limits() -> ArtifactSetImportLimits {
-    ArtifactSetImportLimits {
-        maximum_members: MAX_ARTIFACT_SET_MEMBERS,
-        maximum_member_bytes: MAXIMUM_ARTIFACT_BYTES,
-        maximum_total_bytes: MAXIMUM_TOTAL_VERIFICATION_BYTES,
-        maximum_tree_entries: MAXIMUM_SET_TREE_ENTRIES,
-        maximum_storage_entries: MAXIMUM_STORAGE_ENTRIES,
-        maximum_staging_entries: MAXIMUM_STORAGE_ENTRIES,
-    }
-}
-
-const fn reconciliation_limits() -> ArtifactReconciliationLimits {
-    ArtifactReconciliationLimits {
-        maximum_artifact_bytes: MAXIMUM_ARTIFACT_BYTES,
-        maximum_storage_entries: MAXIMUM_STORAGE_ENTRIES,
-    }
-}
-
-const fn removal_limits() -> ArtifactRemovalLimits {
-    ArtifactRemovalLimits {
-        maximum_artifact_bytes: MAXIMUM_ARTIFACT_BYTES,
-        maximum_storage_entries: MAXIMUM_STORAGE_ENTRIES,
-    }
-}
-
-const fn inventory_limits() -> ArtifactInventoryLimits {
-    ArtifactInventoryLimits {
-        maximum_state_entries: MAXIMUM_STATE_ENTRIES,
-        maximum_storage_entries: MAXIMUM_STORAGE_ENTRIES,
-        maximum_artifact_bytes: MAXIMUM_ARTIFACT_BYTES,
-        maximum_total_verification_bytes: MAXIMUM_TOTAL_VERIFICATION_BYTES,
-    }
-}
-
-const fn set_removal_limits() -> ArtifactSetRemovalLimits {
-    ArtifactSetRemovalLimits {
-        maximum_members: MAX_ARTIFACT_SET_MEMBERS,
-        maximum_member_bytes: MAXIMUM_ARTIFACT_BYTES,
-        maximum_total_bytes: MAXIMUM_TOTAL_VERIFICATION_BYTES,
-        maximum_tree_entries: MAXIMUM_SET_TREE_ENTRIES,
-        maximum_storage_entries: MAXIMUM_STORAGE_ENTRIES,
-    }
-}
-
-const fn set_reconciliation_limits() -> ArtifactSetReconciliationLimits {
-    ArtifactSetReconciliationLimits {
-        maximum_members: MAX_ARTIFACT_SET_MEMBERS,
-        maximum_member_bytes: MAXIMUM_ARTIFACT_BYTES,
-        maximum_total_bytes: MAXIMUM_TOTAL_VERIFICATION_BYTES,
-        maximum_tree_entries: MAXIMUM_SET_TREE_ENTRIES,
-        maximum_storage_entries: MAXIMUM_STORAGE_ENTRIES,
-    }
-}
-
-const fn set_inventory_limits() -> ArtifactSetInventoryLimits {
-    ArtifactSetInventoryLimits {
-        maximum_state_entries: MAXIMUM_STATE_ENTRIES,
-        maximum_storage_entries: MAXIMUM_STORAGE_ENTRIES,
-        maximum_members: MAX_ARTIFACT_SET_MEMBERS,
-        maximum_member_bytes: MAXIMUM_ARTIFACT_BYTES,
-        maximum_tree_entries: MAXIMUM_SET_TREE_ENTRIES,
-        maximum_total_verification_bytes: MAXIMUM_TOTAL_VERIFICATION_BYTES,
-    }
-}
-
-const fn migration_limits() -> ArtifactRepositoryMigrationLimits {
-    ArtifactRepositoryMigrationLimits {
-        maximum_state_bytes: MAXIMUM_MIGRATION_STATE_BYTES,
-        maximum_repository_entries: MAXIMUM_MIGRATION_REPOSITORY_ENTRIES,
     }
 }

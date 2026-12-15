@@ -223,6 +223,10 @@ impl Fixture {
         self.runtime.runtime_root.join("unexpected.bin")
     }
 
+    pub(crate) fn data_dir(&self) -> PathBuf {
+        self.storage.directory.path().join("data")
+    }
+
     pub(crate) fn model_drift_path(&self) -> PathBuf {
         self.storage
             .directory

@@ -25,6 +25,10 @@ mod layout;
 mod marker;
 #[path = "generation_evidence_repository/publication.rs"]
 mod publication;
+#[path = "generation_evidence_repository/reconciliation.rs"]
+mod reconciliation;
+#[path = "generation_evidence_repository/staging_cleanup.rs"]
+mod staging_cleanup;
 
 pub use contract::CandidateGenerationEvidenceRepositoryError;
 use contract::{map_active_storage, map_exclusive_lock, map_initial_storage};
@@ -36,6 +40,16 @@ use marker::{read_marker_bytes_from_handle, read_root_marker, write_new_root_mar
 pub use publication::{
     CandidateGenerationEvidenceRepositoryPublication,
     CandidateGenerationEvidenceRepositoryReadbackLease,
+};
+pub(crate) use reconciliation::classify_plan_without_evidence_root;
+pub use reconciliation::{
+    QualificationPlanReconciliationReport, QualificationPlanReconciliationState,
+    QualificationReconciliationInspection, QualificationRecoveryAction,
+    QualificationStagingInspection, QualificationStagingStatus,
+};
+pub use staging_cleanup::{
+    QualificationStagingCleanupDisposition, QualificationStagingCleanupReceipt,
+    QualificationStagingCleanupTarget,
 };
 
 const STORAGE_DIRECTORY: &str = "generation-evidence";
@@ -130,7 +144,7 @@ impl CandidateGenerationEvidenceRepository {
         lock_fingerprint.release();
         drop(lock);
 
-        Self::open_existing_with_pinned_data_directory(data_directory, &root_id)
+        Self::open_existing_with_pinned_data_directory(data_directory, Some(&root_id), false)
     }
 
     /// Reopens an initialized evidence root and requires its expected stable ID.
@@ -148,7 +162,34 @@ impl CandidateGenerationEvidenceRepository {
     ) -> Result<Self, CandidateGenerationEvidenceRepositoryError> {
         let data_directory =
             PinnedDirectory::open_existing(data_directory.as_ref()).map_err(map_initial_storage)?;
-        Self::open_existing_with_pinned_data_directory(data_directory, expected_root_id)
+        Self::open_existing_with_pinned_data_directory(
+            data_directory,
+            Some(expected_root_id),
+            false,
+        )
+    }
+
+    /// Reopens an initialized evidence root read-only under a shared lifecycle lock
+    /// without requiring a caller-supplied root identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CandidateGenerationEvidenceRepositoryError`] when the evidence
+    /// root is absent, in exclusive use, or fails fixed-layout or marker validation.
+    pub fn open_existing_any_root(
+        data_directory: impl AsRef<Path>,
+    ) -> Result<Self, CandidateGenerationEvidenceRepositoryError> {
+        let data_directory =
+            PinnedDirectory::open_existing(data_directory.as_ref()).map_err(map_initial_storage)?;
+        Self::open_existing_with_pinned_data_directory(data_directory, None, false)
+    }
+
+    pub(crate) fn open_existing_exclusive_any_root(
+        data_directory: impl AsRef<Path>,
+    ) -> Result<Self, CandidateGenerationEvidenceRepositoryError> {
+        let data_directory =
+            PinnedDirectory::open_existing(data_directory.as_ref()).map_err(map_initial_storage)?;
+        Self::open_existing_with_pinned_data_directory(data_directory, None, true)
     }
 
     /// Returns the stable local identity read from the canonical root marker.
@@ -266,7 +307,8 @@ impl CandidateGenerationEvidenceRepository {
 
     fn open_existing_with_pinned_data_directory(
         data_directory: PinnedDirectory,
-        expected_root_id: &CandidateGenerationEvidenceStorageRootId,
+        expected_root_id: Option<&CandidateGenerationEvidenceStorageRootId>,
+        exclusive_lock: bool,
     ) -> Result<Self, CandidateGenerationEvidenceRepositoryError> {
         if fixed_child_state(
             &data_directory,
@@ -288,7 +330,11 @@ impl CandidateGenerationEvidenceRepository {
         if !lifecycle_lock_fingerprint.has_single_link() {
             return Err(CandidateGenerationEvidenceRepositoryError::UnsafeBoundary);
         }
-        lock_shared(&lifecycle_lock).map_err(map_initial_storage)?;
+        if exclusive_lock {
+            lifecycle_lock.try_lock().map_err(map_exclusive_lock)?;
+        } else {
+            lock_shared(&lifecycle_lock).map_err(map_initial_storage)?;
+        }
 
         let staging = root
             .open_child_directory(OsStr::new(STAGING_DIRECTORY))
@@ -301,7 +347,9 @@ impl CandidateGenerationEvidenceRepository {
             .open_child_directory(OsStr::new(LAYOUT_VERSION_DIRECTORY))
             .map_err(map_initial_storage)?;
         let (marker, root_id) = read_root_marker(&root)?;
-        if &root_id != expected_root_id {
+        if let Some(expected) = expected_root_id
+            && &root_id != expected
+        {
             return Err(CandidateGenerationEvidenceRepositoryError::RootIdentityMismatch);
         }
 

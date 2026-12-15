@@ -18,10 +18,17 @@ use thiserror::Error;
 
 use crate::{EditorialCase, EditorialCaseKind, EditorialCorpus, parse_editorial_corpus};
 
+mod report;
 mod smoke;
 #[cfg(test)]
 mod tests;
 
+pub use report::{
+    EditorialProjectionReport, EditorialProjectionSummary,
+    PROTOCOL_PROJECTION_REPORT_SCHEMA_VERSION, ProjectedRepetitionSummary,
+    StageOneSmokeProjectionReport, build_editorial_projection_report,
+    build_stage_one_smoke_projection_report,
+};
 pub use smoke::project_stage_one_smoke_suite;
 
 const STAGE_ONE_PROTOCOL_DOMAIN: &[u8] = b"retonr:protocol-plan:stage-1-smoke:v1\0";

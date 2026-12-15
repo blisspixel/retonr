@@ -6,13 +6,17 @@ use rewrite_app::{
 use rewrite_model::ArtifactSetManifest;
 use serde::Serialize;
 
+use crate::active_generation::ActiveGenerationSummary;
 use crate::contract::ArtifactSetSelectionDto;
 
 use super::ModelOutput;
 
 impl ModelOutput {
-    pub(crate) fn set_inventory(report: ArtifactSetInventoryReport) -> Self {
-        let result = SetInventoryResult::from_report(report);
+    pub(crate) fn set_inventory(
+        report: ArtifactSetInventoryReport,
+        active_generation: ActiveGenerationSummary,
+    ) -> Self {
+        let result = SetInventoryResult::from_report(report, active_generation);
         let findings = result.health == SetInventoryHealth::Findings;
         let mut text = format!(
             "health: {}\nregistered: {}\nmanifest_only: {}\nverified_orphans: {}\ntree_conflicts: {}\noversized_sets: {}\nmalformed_names: {}\nindirect_entries: {}\nnon_directory_entries: {}\nunregistered_roots: {}\nstorage_entries: {}\nverified_bytes: {}\n",
@@ -29,6 +33,7 @@ impl ModelOutput {
             result.storage_entry_count,
             result.verified_bytes,
         );
+        result.active_generation.write_text(&mut text);
         for entry in &result.registered {
             use std::fmt::Write as _;
             writeln!(
@@ -53,6 +58,7 @@ impl ModelOutput {
 #[derive(Serialize)]
 struct SetInventoryResult {
     health: SetInventoryHealth,
+    active_generation: ActiveGenerationSummary,
     registered: Vec<RegisteredSetSummary>,
     manifest_only: Vec<SetManifestSummary>,
     verified_orphans: Vec<SetOrphanSummary>,
@@ -64,7 +70,10 @@ struct SetInventoryResult {
 }
 
 impl SetInventoryResult {
-    fn from_report(report: ArtifactSetInventoryReport) -> Self {
+    fn from_report(
+        report: ArtifactSetInventoryReport,
+        active_generation: ActiveGenerationSummary,
+    ) -> Self {
         let registered: Vec<_> = report
             .registered
             .into_iter()
@@ -109,6 +118,7 @@ impl SetInventoryResult {
             } else {
                 SetInventoryHealth::Findings
             },
+            active_generation,
             registered,
             manifest_only,
             verified_orphans,

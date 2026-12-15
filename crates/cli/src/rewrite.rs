@@ -39,15 +39,16 @@ pub(crate) struct DirectoryFlags {
     pub(crate) output_dir: Option<PathBuf>,
 }
 
-/// Reads one source document and rewrites it only after a recovered fake binding attaches.
+/// Reads one source document and fails closed unless a qualified schema-20
+/// active generation binding and live operation authority are present.
 ///
 /// The command uses the same output-destination and inspection policy as `check`.
 /// `--diff`, `--dry-run`, and `--trace` do not change acceptance. A directory
 /// source is a dry-run destination manifest and does not mutate. An existing
 /// file is never replaced unless `--in-place` retains a sibling copy of the
-/// original first. It attaches in-process fake-backend conformance when a
-/// recovered generation binding names that backend. It does not start a runtime,
-/// open a network path, or invent a production backend.
+/// original first. Historical legacy v1 generation bindings are always refused
+/// as inactive and deauthorized. Production rewrite never attaches a synthetic
+/// fake backend, opens a network path, or invents an unreviewed runtime policy.
 pub(crate) fn run(request: &RewriteRequest) -> Result<ExitCode, RunFailure> {
     if directory::is_real_directory(&request.source) {
         return directory::run(request);

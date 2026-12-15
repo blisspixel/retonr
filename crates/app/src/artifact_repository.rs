@@ -29,6 +29,8 @@ mod inspect;
 mod migration;
 mod ollama_import;
 mod ollama_runtime_import;
+mod qualification_closeout;
+mod qualification_reconciliation;
 mod runtime_source_build_import;
 mod selection;
 mod set_import;
@@ -53,6 +55,13 @@ pub use contract::{
 };
 pub(crate) use contract::{set_import_error_kind, store_error_kind};
 pub use inspect::{ArtifactRepositorySchemaInspection, ArtifactRepositorySchemaStatus};
+pub use qualification_closeout::{
+    QualificationInterruptionCloseoutDisposition, QualificationInterruptionCloseoutError,
+    QualificationInterruptionCloseoutRequest, QualificationInterruptionCloseoutResult,
+};
+pub use selection::{
+    GenerationBindingInspection, LegacyV1GenerationBindingSummary, Schema20ActiveGenerationState,
+};
 pub use set_reconciliation::ArtifactRepositorySetReconciliationResult;
 
 /// Application-owned entry point for administrative artifact lifecycle operations.
@@ -189,9 +198,16 @@ impl ArtifactRepository {
                 .map(ArtifactSetInstallationKey::from_stored)
                 .collect();
             ensure_repository_not_cancelled(cancellation)?;
+            let qualification_reconciliation = self.inspect_qualification_reconciliation_on_store(
+                &store,
+                maximum_state_entries,
+                cancellation,
+            )?;
+            ensure_repository_not_cancelled(cancellation)?;
             Ok(ArtifactRepositoryPendingOperations {
                 artifact_removals,
                 artifact_set_removals,
+                qualification_reconciliation,
             })
         })();
         finish_operation(result, guard.recheck())

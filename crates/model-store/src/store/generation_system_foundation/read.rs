@@ -223,10 +223,34 @@ pub(crate) fn read_bounded_blob(
     Ok(bytes)
 }
 
+pub(crate) struct LoadedGenerationSystemFoundation {
+    pub(crate) runtime_package_manifest: rewrite_model::RuntimePackageManifest,
+    pub(crate) runtime_build: rewrite_model::RuntimeBuildIdentity,
+    pub(crate) effective_runtime_state: rewrite_model::EffectiveRuntimeState,
+    pub(crate) model_artifact_set: rewrite_model::ArtifactSetManifest,
+    pub(crate) model_package_manifest: rewrite_model::ModelPackageManifest,
+    pub(crate) effective_package_evidence_v2: EffectivePackageEvidenceV2,
+    pub(crate) generation_system: GenerationSystemRecordV1,
+}
+
 pub(crate) fn load_foundation(
     connection: &Connection,
     generation_system_id: &GenerationSystemId,
 ) -> StoreResult<Option<GenerationSystemFoundationV1>> {
+    Ok(
+        load_foundation_closure(connection, generation_system_id)?.map(|loaded| {
+            GenerationSystemFoundationV1 {
+                effective_package_evidence_v2: loaded.effective_package_evidence_v2,
+                generation_system: loaded.generation_system,
+            }
+        }),
+    )
+}
+
+pub(crate) fn load_foundation_closure(
+    connection: &Connection,
+    generation_system_id: &GenerationSystemId,
+) -> StoreResult<Option<LoadedGenerationSystemFoundation>> {
     use crate::store::evidence::read::{load_artifact_set, load_runtime_build, load_runtime_state};
     use crate::store::package_contracts::read::{load_model_package, load_runtime_package};
 
@@ -277,7 +301,12 @@ pub(crate) fn load_foundation(
     {
         return Err(StoreError::CorruptRecord);
     }
-    Ok(Some(GenerationSystemFoundationV1 {
+    Ok(Some(LoadedGenerationSystemFoundation {
+        runtime_package_manifest: runtime_package,
+        runtime_build,
+        effective_runtime_state: runtime_state,
+        model_artifact_set,
+        model_package_manifest: model_package,
         effective_package_evidence_v2: evidence,
         generation_system: system,
     }))

@@ -1,9 +1,32 @@
-use rewrite_model::{ActivationDecision, ActivationId};
+use rewrite_model::{ActivationDecision, ActivationId, ActiveArtifactBinding, ArtifactRole};
 use rusqlite::{Transaction, params};
 
-use super::role_key;
+use super::{ArtifactStateStore, load_active_binding, role_key};
 use crate::record::encode_record;
 use crate::{StoreError, StoreResult};
+
+impl ArtifactStateStore {
+    /// Returns any historical legacy v1 `active_bindings` row for generation.
+    ///
+    /// Legacy v1 generation bindings are permanently deauthorized and never
+    /// grant live generation authority. This read-only check lets callers surface
+    /// historical inactive legacy bindings without mutating durable state.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StoreError`] when the legacy row is corrupt or cannot be read.
+    pub fn legacy_v1_generation_binding(&self) -> StoreResult<Option<ActiveArtifactBinding>> {
+        let before = self.connection.total_changes();
+        let transaction = self.connection.unchecked_transaction()?;
+        let binding = load_active_binding(&transaction, ArtifactRole::Generation)?;
+        transaction.commit()?;
+        if self.connection.total_changes() == before {
+            Ok(binding)
+        } else {
+            Err(StoreError::CorruptRecord)
+        }
+    }
+}
 
 pub(super) fn require_absent_activation(
     transaction: &Transaction<'_>,

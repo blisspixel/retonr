@@ -22,6 +22,7 @@ mod engine_tests;
 mod generator;
 mod links;
 pub mod lint;
+mod meaning_invariants;
 mod policy;
 mod protection;
 #[cfg(test)]
@@ -49,6 +50,10 @@ pub use links::{
     LinkInventory, LinkParameter, LinkRuleCatalogEntry, LinkSkip, SIGNED_QUERY_REASON,
     SignatureIndicatorEntry, clean_links, inventory_links, link_rule_catalog,
     signed_query_indicators,
+};
+pub use meaning_invariants::{
+    ClaimComparisonSemanticEvaluator, MEANING_INVARIANTS_GATE, MeaningInvariantReport,
+    MeaningInvariantViolationKind, check_meaning_invariants,
 };
 pub use policy::validate_rewrite_options;
 pub use protection::{

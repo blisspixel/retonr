@@ -6,10 +6,12 @@ use rewrite_app::{
 use rewrite_model::{ArtifactManifest, ArtifactRole};
 use serde::Serialize;
 
+use crate::active_generation::ActiveGenerationSummary;
 use crate::contract::ArtifactSelectionDto;
 
 mod catalog;
 mod migration;
+pub(crate) mod pending;
 mod set_import;
 mod set_inventory;
 
@@ -47,8 +49,11 @@ impl ModelOutput {
         Self::selection(&result.key, disposition)
     }
 
-    pub(crate) fn inventory(report: ArtifactInventoryReport) -> Self {
-        let result = InventoryResult::from_report(report);
+    pub(crate) fn inventory(
+        report: ArtifactInventoryReport,
+        active_generation: ActiveGenerationSummary,
+    ) -> Self {
+        let result = InventoryResult::from_report(report, active_generation);
         let findings = result.health == InventoryHealth::Findings;
         let mut text = format!(
             "health: {}\nregistered: {}\npending_removals: {}\nmanifest_only: {}\nverified_orphans: {}\ncontent_address_conflicts: {}\noversized_files: {}\nmalformed_names: {}\nindirect_entries: {}\nnon_regular_entries: {}\nempty_files: {}\naliased_files: {}\nstorage_entries: {}\nverified_bytes: {}\n",
@@ -67,6 +72,7 @@ impl ModelOutput {
             result.storage_entry_count,
             result.verified_bytes,
         );
+        result.active_generation.write_text(&mut text);
         for entry in &result.registered {
             use std::fmt::Write as _;
             writeln!(
@@ -98,49 +104,7 @@ impl ModelOutput {
     }
 
     pub(crate) fn pending_operations(result: &ArtifactRepositoryPendingOperations) -> Self {
-        let artifact_removals: Vec<_> = result
-            .artifact_removals
-            .iter()
-            .map(ArtifactSelectionDto::from)
-            .collect();
-        let artifact_set_removals: Vec<_> = result
-            .artifact_set_removals
-            .iter()
-            .map(crate::contract::ArtifactSetSelectionDto::from)
-            .collect();
-        let mut text = format!(
-            "pending_artifact_removals: {}\npending_artifact_set_removals: {}\n",
-            artifact_removals.len(),
-            artifact_set_removals.len()
-        );
-        for selection in &artifact_removals {
-            use std::fmt::Write as _;
-            writeln!(
-                text,
-                "artifact_removal {} generation={}",
-                selection.artifact_id, selection.installation_generation
-            )
-            .expect("writing to a String cannot fail");
-        }
-        for selection in &artifact_set_removals {
-            use std::fmt::Write as _;
-            writeln!(
-                text,
-                "artifact_set_removal {} generation={}",
-                selection.artifact_set_id, selection.installation_generation
-            )
-            .expect("writing to a String cannot fail");
-        }
-        let value = serde_json::to_value(PendingOperationsResult {
-            artifact_removals,
-            artifact_set_removals,
-        })
-        .expect("pending-operations DTO serialization is infallible");
-        Self {
-            value,
-            text,
-            findings: false,
-        }
+        pending::format_pending_operations(result)
     }
 
     pub(crate) const fn has_findings(&self) -> bool {
@@ -172,14 +136,9 @@ struct SelectionResult {
 }
 
 #[derive(Serialize)]
-struct PendingOperationsResult {
-    artifact_removals: Vec<ArtifactSelectionDto>,
-    artifact_set_removals: Vec<crate::contract::ArtifactSetSelectionDto>,
-}
-
-#[derive(Serialize)]
 struct InventoryResult {
     health: InventoryHealth,
+    active_generation: ActiveGenerationSummary,
     registered: Vec<RegisteredSummary>,
     pending_removals: Vec<PendingSummary>,
     manifest_only: Vec<ManifestSummary>,
@@ -192,19 +151,23 @@ struct InventoryResult {
 }
 
 impl InventoryResult {
-    fn from_report(report: ArtifactInventoryReport) -> Self {
+    fn from_report(
+        report: ArtifactInventoryReport,
+        active_generation: ActiveGenerationSummary,
+    ) -> Self {
         let registered: Vec<_> = report
             .registered
             .into_iter()
-            .map(|entry| RegisteredSummary {
-                manifest: ManifestSummary::from_manifest(&entry.manifest),
-                selection: ArtifactSelectionDto::from(&entry.installation),
-                active_roles: entry
-                    .active_bindings
-                    .iter()
-                    .map(|binding| role_name(binding.role))
-                    .collect(),
-                bytes: RegisteredBytesSummary::from(entry.bytes),
+            .map(|entry| {
+                let (active_roles, legacy_inactive_roles) =
+                    partition_binding_roles(&entry.active_bindings);
+                RegisteredSummary {
+                    manifest: ManifestSummary::from_manifest(&entry.manifest),
+                    selection: ArtifactSelectionDto::from(&entry.installation),
+                    active_roles,
+                    legacy_inactive_roles,
+                    bytes: RegisteredBytesSummary::from(entry.bytes),
+                }
             })
             .collect();
         let pending_removals: Vec<_> = report
@@ -272,6 +235,7 @@ impl InventoryResult {
             } else {
                 InventoryHealth::Findings
             },
+            active_generation,
             registered,
             pending_removals,
             manifest_only,
@@ -321,6 +285,8 @@ struct RegisteredSummary {
     manifest: ManifestSummary,
     selection: ArtifactSelectionDto,
     active_roles: Vec<&'static str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    legacy_inactive_roles: Vec<&'static str>,
     bytes: RegisteredBytesSummary,
 }
 
@@ -435,80 +401,20 @@ pub(super) const fn role_name(role: ArtifactRole) -> &'static str {
     role.machine_name()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_registered_byte_status_is_named_and_content_redacted() {
-        let digest = rewrite_types::Digest::sha256(b"unknown bytes");
-        for (value, name) in [
-            (RegisteredArtifactBytes::Verified, "verified"),
-            (RegisteredArtifactBytes::Missing, "missing"),
-            (RegisteredArtifactBytes::UnsafeEntry, "unsafe_entry"),
-            (RegisteredArtifactBytes::AliasedEntry, "aliased_entry"),
-            (
-                RegisteredArtifactBytes::StateLayoutConflict,
-                "state_layout_conflict",
-            ),
-            (
-                RegisteredArtifactBytes::SizeConflict { observed_bytes: 7 },
-                "size_conflict",
-            ),
-            (
-                RegisteredArtifactBytes::DigestConflict {
-                    observed_digest: digest.clone(),
-                },
-                "digest_conflict",
-            ),
-            (
-                RegisteredArtifactBytes::TooLargeToVerify { observed_bytes: 9 },
-                "too_large_to_verify",
-            ),
-        ] {
-            let summary = RegisteredBytesSummary::from(value);
-            assert_eq!(summary.name(), name);
-            let encoded = serde_json::to_string(&summary).expect("serialize byte status");
-            assert!(!encoded.contains(digest.as_str()));
+pub(super) fn partition_binding_roles(
+    bindings: &[rewrite_model::ActiveArtifactBinding],
+) -> (Vec<&'static str>, Vec<&'static str>) {
+    let mut active_roles = Vec::new();
+    let mut legacy_inactive_roles = Vec::new();
+    for binding in bindings {
+        if binding.role == ArtifactRole::Generation {
+            legacy_inactive_roles.push(role_name(binding.role));
+        } else {
+            active_roles.push(role_name(binding.role));
         }
     }
-
-    #[test]
-    fn every_role_has_a_stable_name() {
-        let names = ArtifactRole::ALL.map(role_name);
-        assert_eq!(
-            names,
-            [
-                "generation",
-                "embedding",
-                "speech_recognition",
-                "voice_activity_detection",
-                "speech_synthesis",
-                "voice",
-                "claim_extraction",
-            ]
-        );
-    }
-
-    #[test]
-    fn pending_operation_output_is_actionable_and_redacted() {
-        let key = rewrite_app::ArtifactInstallationKey::new(
-            rewrite_model::ArtifactId::from_digest(rewrite_types::Digest::sha256(b"artifact")),
-            7,
-        )
-        .expect("valid fixture key");
-        let output = ModelOutput::pending_operations(&ArtifactRepositoryPendingOperations {
-            artifact_removals: vec![key],
-            artifact_set_removals: Vec::new(),
-        });
-        assert!(output.text.contains("pending_artifact_removals: 1"));
-        assert!(output.text.contains("pending_artifact_set_removals: 0"));
-        assert!(output.text.contains("generation=7"));
-        assert_eq!(
-            output.value["artifact_removals"][0]["installation_generation"],
-            "7"
-        );
-        assert!(!output.text.contains("artifact-storage"));
-        assert!(!output.value.to_string().contains("artifact-storage"));
-    }
+    (active_roles, legacy_inactive_roles)
 }
+
+#[cfg(test)]
+mod tests;
