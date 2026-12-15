@@ -395,6 +395,11 @@ fn map_app_error(error: &rewrite_app::AppError) -> &'static str {
         rewrite_app::AppError::Engine(_) | rewrite_app::AppError::Protection(_) => "engine policy",
         rewrite_app::AppError::Grounded(_)
         | rewrite_app::AppError::GroundedUnavailable
+        | rewrite_app::AppError::GroundedLegacyBindingInactive
+        | rewrite_app::AppError::GroundedBindingInvalidated
+        | rewrite_app::AppError::GroundedBindingCorrupt
+        | rewrite_app::AppError::GroundedUnsupportedPlatform
+        | rewrite_app::AppError::GroundedOperationAuthorityUnavailable
         | rewrite_app::AppError::GroundedSelectionMismatch
         | rewrite_app::AppError::GroundedRuntimeUnavailable
         | rewrite_app::AppError::GroundedRepository => "grounded unavailable",

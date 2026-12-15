@@ -15,17 +15,17 @@ const SELECT_COLUMNS: &str = "generation_qualification_id, target_generation_sys
     generation_qualification_operation_receipt_id, status, typeof(canonical_json),
     length(canonical_json), substr(CAST(canonical_json AS BLOB), 1, 16385)";
 
-pub(super) struct RecordRow {
-    pub(super) id: String,
-    target: String,
-    baseline: String,
-    policy: String,
-    projection: String,
-    platform: String,
-    license: String,
-    receipt: String,
-    status: String,
-    bytes: Vec<u8>,
+pub(crate) struct RecordRow {
+    pub(crate) id: String,
+    pub(crate) target: String,
+    pub(crate) baseline: String,
+    pub(crate) policy: String,
+    pub(crate) projection: String,
+    pub(crate) platform: String,
+    pub(crate) license: String,
+    pub(crate) receipt: String,
+    pub(crate) status: String,
+    pub(crate) bytes: Vec<u8>,
 }
 
 pub(crate) fn load(
@@ -51,7 +51,7 @@ pub(crate) fn load(
     }
 }
 
-pub(super) fn load_by_id(connection: &Connection, id: &str) -> StoreResult<Option<RecordRow>> {
+pub(crate) fn load_by_id(connection: &Connection, id: &str) -> StoreResult<Option<RecordRow>> {
     let sql = format!(
         "SELECT {SELECT_COLUMNS}
          FROM generation_qualification_records
@@ -60,7 +60,7 @@ pub(super) fn load_by_id(connection: &Connection, id: &str) -> StoreResult<Optio
     one_row(connection, &sql, params![id])
 }
 
-pub(super) fn json_owner(connection: &Connection, json: &[u8]) -> StoreResult<Option<String>> {
+pub(crate) fn json_owner(connection: &Connection, json: &[u8]) -> StoreResult<Option<String>> {
     let mut statement = connection.prepare(
         "SELECT generation_qualification_id
          FROM generation_qualification_records

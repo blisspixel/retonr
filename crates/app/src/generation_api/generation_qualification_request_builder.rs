@@ -28,7 +28,7 @@ mod validation;
         reason = "the synthetic integration seam reuses a strict subset of request fixture support"
     )
 )]
-pub(super) mod fixture_support;
+pub(crate) mod fixture_support;
 
 mod bindings;
 pub use bindings::GenerationQualificationRequestBuilderBindingsV1;

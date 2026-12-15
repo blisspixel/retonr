@@ -159,7 +159,7 @@ fn prepares_completes_and_reinstalls_with_a_new_epoch() {
     let binding = store
         .activate(
             ActivationId::from_digest(Digest::sha256(b"reinstalled activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         )
@@ -179,7 +179,7 @@ fn prepares_completes_and_reinstalls_with_a_new_epoch() {
     );
     assert_eq!(
         store
-            .active_binding(ArtifactRole::Generation, |_| true)
+            .active_binding(ArtifactRole::Embedding, |_| true)
             .expect("recover current active binding"),
         Some(binding)
     );
@@ -207,7 +207,7 @@ fn pending_removal_blocks_installation_and_activation() {
     assert!(matches!(
         store.activate(
             ActivationId::from_digest(Digest::sha256(b"blocked activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         ),
@@ -225,7 +225,7 @@ fn active_selection_cannot_be_prepared() {
     store
         .activate(
             ActivationId::from_digest(Digest::sha256(b"active selection")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         )
@@ -471,7 +471,7 @@ fn corrupt_epoch_sequences_fail_before_activation_or_recovery() {
     store
         .activate(
             ActivationId::from_digest(Digest::sha256(b"valid second activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         )
@@ -486,7 +486,7 @@ fn corrupt_epoch_sequences_fail_before_activation_or_recovery() {
     assert!(matches!(
         store.activate(
             ActivationId::from_digest(Digest::sha256(b"invalid epoch activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         ),

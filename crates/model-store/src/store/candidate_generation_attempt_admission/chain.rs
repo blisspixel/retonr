@@ -12,7 +12,7 @@ pub(super) fn completed_chain(
     connection: &Connection,
     plan_id: &GenerationQualificationPlanId,
     attempt_id: &PlannedCandidateAttemptId,
-    storage_root_id: &CandidateGenerationEvidenceStorageRootId,
+    storage_root_id: Option<&CandidateGenerationEvidenceStorageRootId>,
 ) -> StoreResult<(
     CandidateGenerationAttemptAdmissionClassV1,
     Option<CandidateGenerationEvidenceBundleId>,
@@ -139,7 +139,7 @@ struct CompletedChain {
 fn interpret_completed_chain(
     plan_id: &GenerationQualificationPlanId,
     attempt_id: &PlannedCandidateAttemptId,
-    storage_root_id: &CandidateGenerationEvidenceStorageRootId,
+    storage_root_id: Option<&CandidateGenerationEvidenceStorageRootId>,
     chains: &[CompletedChain],
 ) -> (
     CandidateGenerationAttemptAdmissionClassV1,
@@ -160,7 +160,7 @@ fn interpret_completed_chain(
     if chain.relative_reference != expected_reference {
         return (CandidateGenerationAttemptAdmissionClassV1::Corrupt, None);
     }
-    if chain.storage_root_id != storage_root_id.as_str() {
+    if storage_root_id.is_some_and(|expected| chain.storage_root_id != expected.as_str()) {
         return (CandidateGenerationAttemptAdmissionClassV1::Ambiguous, None);
     }
     match parse_bundle_id(&chain.bundle_id) {

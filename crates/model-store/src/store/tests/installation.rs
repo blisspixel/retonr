@@ -140,7 +140,7 @@ fn refuses_to_resurrect_a_dangling_active_binding() {
     store
         .activate(
             ActivationId::from_digest(Digest::sha256(b"dangling activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &fixture.installed,
             &qualification_id(&fixture),
         )

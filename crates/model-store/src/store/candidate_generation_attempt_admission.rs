@@ -137,7 +137,7 @@ impl ArtifactStateStore {
     }
 }
 
-mod classify;
+pub(crate) mod classify;
 
 #[cfg(test)]
 #[path = "candidate_generation_attempt_admission/tests.rs"]

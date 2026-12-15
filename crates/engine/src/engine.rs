@@ -1,7 +1,7 @@
 use rewrite_types::{
     AcceptedEdit, Atomicity, CandidateAssessment, CandidateTextKind, DocumentError, DocumentIr,
-    GateEvidenceDetails, GateResult, GateStatus, GeneratedCandidate, ReasonCode, RewriteOptions,
-    RewriteStatus, RewriteUnit, RewriteUnitId, Severity,
+    GateEvidenceDetails, GateResult, GateStatus, GeneratedCandidate, ReasonCode, RewriteMode,
+    RewriteOptions, RewriteStatus, RewriteUnit, RewriteUnitId, Severity,
 };
 use thiserror::Error;
 
@@ -359,6 +359,16 @@ impl<'a> RewriteEngine<'a> {
             gates.push(change_gate);
             if !change_passed {
                 return ineligible(candidate, unit.id.clone(), restored, gates, change_reason);
+            }
+        }
+
+        if options.mode != RewriteMode::Literal {
+            let (meaning_gate, meaning_passed, meaning_reason) =
+                crate::meaning_invariants::evaluate_meaning_invariants_gate(&unit.text, &restored);
+            gates.push(meaning_gate);
+            if !meaning_passed {
+                self.attach_claim_shadow(&unit.id, &unit.text, &restored, &mut gates);
+                return ineligible(candidate, unit.id.clone(), restored, gates, meaning_reason);
             }
         }
 

@@ -21,6 +21,7 @@ mod local_ollama_bound_preflight;
 mod local_ollama_managed_preflight;
 mod local_ollama_model_binding;
 mod local_ollama_preflight;
+mod meaning_check;
 mod protocol_projection;
 mod suite;
 mod verified_candidate_batch;
@@ -105,6 +106,9 @@ pub use generation_qualification_preregistration::{
     GenerationQualificationPreregistrationRepository,
     GenerationQualificationPretrafficTerminalizationError,
     PreparedGenerationQualificationOperation, ProjectedGenerationQualificationOperation,
+    QualificationBoundedRecoveryReceipt, QualificationRecoveryStagingPolicy,
+    clean_qualification_staging, inspect_qualification_plan, inspect_qualification_reconciliation,
+    recover_interrupted_qualification_plan,
 };
 pub use hybrid_scorecard::{
     HYBRID_SCORECARD_SCHEMA_VERSION, HybridScorecardCasePlan, HybridScorecardError,
@@ -183,9 +187,19 @@ pub use local_ollama_preflight::{
     parse_local_ollama_preflight_plan, run_local_ollama_preflight,
     run_local_ollama_preflight_with_receipt,
 };
+pub use meaning_check::{
+    ArmOutcome, DeterministicLinterArm, MEANING_CHECK_INV_P06_NOTICE, MEANING_CHECK_SCHEMA_VERSION,
+    MeaningCheckCaseReport, MeaningCheckProvenance, MeaningCheckRegister, MeaningCheckReport,
+    MeaningCheckSummary, MeaningFlipKind, NAIVE_SURFACE_SIMILARITY_ACCEPT_BPS,
+    NaiveSurfaceSimilarityDecoyEvaluator, PlantedFlipOutcome, naive_surface_similarity_bps,
+    run_meaning_check_suite,
+};
 pub use protocol_projection::{
-    ProjectedCaseMaterial, ProjectedGenerationSuitePlan, ProjectedRepetitionOrder,
-    ProtocolProjectionError, RepetitionOrderKind, StageOneSmokePlan,
+    EditorialProjectionReport, EditorialProjectionSummary,
+    PROTOCOL_PROJECTION_REPORT_SCHEMA_VERSION, ProjectedCaseMaterial, ProjectedGenerationSuitePlan,
+    ProjectedRepetitionOrder, ProjectedRepetitionSummary, ProtocolProjectionError,
+    RepetitionOrderKind, StageOneSmokePlan, StageOneSmokeProjectionReport,
+    build_editorial_projection_report, build_stage_one_smoke_projection_report,
     project_editorial_corpora_suite, project_full_checked_in_editorial_suite,
     project_stage_one_smoke_suite, project_stage_two_editorial_suite, project_suite_repetitions,
 };

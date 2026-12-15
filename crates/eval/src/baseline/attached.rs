@@ -11,18 +11,18 @@ use rewrite_types::CancellationToken;
 use super::{BaselineDefinition, BaselineError, BaselineKind, BaselineReport, run_baseline};
 use crate::EvaluationSuite;
 
-/// Runs a baseline against a suite, attaching recovered fake-backend conformance
-/// for generative kinds.
+/// Runs a baseline against a suite using only schema-20 live generation
+/// authority for generative kinds.
 ///
 /// [`super::BaselineKind::NoRewrite`] never inspects a repository.
-/// Generative kinds recover one generation binding and use the same in-process
-/// fake backend as `rewrite`. They fail closed without that recovered binding
-/// and never start a runtime or open a network path.
+/// Generative kinds fail closed unless a qualified schema-20 active generation
+/// binding and live operation authority are present. Legacy v1 generation
+/// bindings and synthetic fakes are never attached on production paths.
 ///
 /// # Errors
 ///
-/// Returns [`BaselineError`] for an invalid definition, a missing recovered
-/// fake-qualified binding, or an artifact mismatch.
+/// Returns [`BaselineError`] for an invalid definition, a missing or inactive
+/// binding, unavailable live operation authority, or an artifact mismatch.
 pub fn run_attached_baseline(
     definition: &BaselineDefinition,
     suite: &EvaluationSuite,
@@ -53,9 +53,13 @@ pub fn run_attached_baseline(
 
 fn map_attach_error(error: &AppError) -> BaselineError {
     match error {
-        AppError::GroundedUnavailable | AppError::GroundedRuntimeUnavailable => {
-            BaselineError::MissingBackend
-        }
+        AppError::GroundedUnavailable
+        | AppError::GroundedLegacyBindingInactive
+        | AppError::GroundedBindingInvalidated
+        | AppError::GroundedBindingCorrupt
+        | AppError::GroundedUnsupportedPlatform
+        | AppError::GroundedOperationAuthorityUnavailable
+        | AppError::GroundedRuntimeUnavailable => BaselineError::MissingBackend,
         AppError::GroundedSelectionMismatch => BaselineError::ArtifactUnavailable,
         _ => BaselineError::Discovery,
     }
@@ -73,7 +77,10 @@ fn block_ready<T>(future: impl Future<Output = T>) -> T {
 
 #[cfg(test)]
 mod tests {
-    use rewrite_app::{ArtifactImportLimits, ArtifactRepository, OfflineArtifactImportRequest};
+    use rewrite_app::{
+        ArtifactImportLimits, ArtifactRepository, AttachedConformanceRewrite,
+        OfflineArtifactImportRequest,
+    };
     use rewrite_inference::candidate_output_contract;
     use rewrite_model::{
         ARTIFACT_MANIFEST_SCHEMA_VERSION, ActivationId, ArtifactId, ArtifactManifest, ArtifactRole,
@@ -81,15 +88,16 @@ mod tests {
         LicenseRecord, QUALIFICATION_SCHEMA_VERSION, QualificationRecord, QualificationStatus,
         RuntimeIdentity,
     };
-    use rewrite_model_store::ArtifactStateStore;
+    use rewrite_model_store::{ArtifactStateStore, StoreError};
     use rewrite_types::{CancellationToken, Digest, RewriteStatus};
+    use rusqlite::{Connection, params};
     use tempfile::tempdir;
 
     use super::super::{
         BASELINE_SCHEMA_VERSION, BaselineDefinition, BaselineError, BaselineInferencePolicy,
-        BaselineKind,
+        BaselineKind, run_baseline,
     };
-    use super::run_attached_baseline;
+    use super::{block_ready, run_attached_baseline};
     use crate::{EvaluationSuite, parse_suite};
 
     const ARTIFACT_BYTES: &[u8] = b"eval-conformance-baseline";
@@ -143,7 +151,9 @@ mod tests {
         }
     }
 
-    fn activate_fake_generation(data: &std::path::Path) -> (ArtifactId, Digest) {
+    fn seed_legacy_v1_generation(
+        data: &std::path::Path,
+    ) -> (ArtifactId, Digest, QualificationRecord) {
         let source = data.parent().expect("temp parent").join("source.gguf");
         std::fs::write(&source, ARTIFACT_BYTES).expect("write artifact");
         let digest = Digest::sha256(ARTIFACT_BYTES);
@@ -219,21 +229,51 @@ mod tests {
         let qualification_id = qualification
             .qualification_id()
             .expect("fixture qualification");
-        let mut store =
-            ArtifactStateStore::open_existing_writable_exact(&data.join("artifact-state.sqlite3"))
-                .expect("open writable store");
+        let db_path = data.join("artifact-state.sqlite3");
+        let mut store = ArtifactStateStore::open_existing_writable_exact(&db_path)
+            .expect("open writable store");
         store
             .put_qualification(&qualification)
             .expect("store qualification");
-        store
-            .activate(
+        assert!(matches!(
+            store.activate(
                 ActivationId::from_digest(Digest::sha256(b"eval-conformance")),
                 ArtifactRole::Generation,
                 &installed,
                 &qualification_id,
-            )
-            .expect("activate generation");
-        (artifact_id, digest)
+            ),
+            Err(StoreError::LegacyGenerationActivationDeauthorized)
+        ));
+        drop(store);
+
+        insert_legacy_v1_binding_row(
+            &db_path,
+            artifact_id.digest().as_str(),
+            digest.as_str(),
+            qualification_id.digest().as_str(),
+        );
+        (artifact_id, digest, qualification)
+    }
+
+    fn insert_legacy_v1_binding_row(
+        db_path: &std::path::Path,
+        artifact_id: &str,
+        artifact_digest: &str,
+        qualification_id: &str,
+    ) {
+        let conn = Connection::open(db_path).expect("open sqlite");
+        let record_json = serde_json::json!({
+            "role": "generation",
+            "artifact_id": artifact_id,
+            "artifact_digest": artifact_digest,
+            "qualification_id": qualification_id,
+        });
+        conn.execute(
+            "INSERT INTO active_bindings (role, artifact_id, qualification_id, record_json)
+             VALUES ('generation', ?1, ?2, ?3)",
+            params![artifact_id, qualification_id, record_json.to_string()],
+        )
+        .expect("seed historical legacy v1 binding row");
     }
 
     #[test]
@@ -241,24 +281,48 @@ mod tests {
         let digest = Digest::sha256(ARTIFACT_BYTES);
         let definition = definition(ArtifactId::from_digest(digest.clone()), digest);
         assert_eq!(
-            run_attached_baseline(&definition, &suite(), None, None, &CancellationToken::new(),),
+            run_attached_baseline(&definition, &suite(), None, None, &CancellationToken::new()),
             Err(BaselineError::MissingBackend)
         );
     }
 
     #[test]
-    fn recovered_fake_binding_runs_direct_prompt_through_conformance() {
+    fn historical_legacy_v1_generation_binding_fails_closed_for_generative_baseline() {
         let directory = tempdir().expect("temporary directory");
         let data = directory.path().join("data");
-        let (artifact_id, digest) = activate_fake_generation(&data);
-        let report = run_attached_baseline(
+        let (artifact_id, digest, _) = seed_legacy_v1_generation(&data);
+        assert_eq!(
+            run_attached_baseline(
+                &definition(artifact_id.clone(), digest),
+                &suite(),
+                Some(&data),
+                Some(&artifact_id),
+                &CancellationToken::new(),
+            ),
+            Err(BaselineError::MissingBackend)
+        );
+    }
+
+    #[test]
+    fn explicit_conformance_seam_runs_direct_prompt_baseline() {
+        let directory = tempdir().expect("temporary directory");
+        let data = directory.path().join("data");
+        let (artifact_id, digest, qualification) = seed_legacy_v1_generation(&data);
+        let attached = AttachedConformanceRewrite::for_conformance_test(
+            artifact_id.clone(),
+            digest.clone(),
+            qualification.runtime,
+            qualification.source_byte_limit,
+            qualification.context_token_limit,
+        )
+        .expect("explicit test-only conformance seam");
+        let report = block_ready(run_baseline(
             &definition(artifact_id.clone(), digest),
             &suite(),
-            Some(&data),
-            Some(&artifact_id),
+            Some(attached.backend()),
             &CancellationToken::new(),
-        )
-        .expect("attached generative baseline");
+        ))
+        .expect("conformance-backed baseline");
         assert_eq!(report.kind, BaselineKind::DirectPrompt);
         assert_eq!(report.artifact_id.as_ref(), Some(&artifact_id));
         assert_eq!(

@@ -66,8 +66,9 @@ pub use store::candidate_judge_execution::{
     CandidateJudgeObservationFactV1, StoredCandidateJudgeExecutionV1,
 };
 pub use store::generation_activation::{
-    ActiveGenerationBindingV1ReadInput, GenerationActivationDecisionV1Input,
-    GenerationActivationDecisionV1ReadInput, GenerationActivationV1TransactionError,
+    ActiveGenerationBindingLoadError, ActiveGenerationBindingV1ReadInput,
+    GenerationActivationDecisionV1Input, GenerationActivationDecisionV1ReadInput,
+    GenerationActivationV1TransactionError, VerifiedActiveGenerationBindingSnapshot,
 };
 pub use store::generation_qualification_invalidation::{
     GenerationQualificationInvalidationV1Input, GenerationQualificationInvalidationV1ReadInput,
@@ -116,6 +117,9 @@ pub use store::phase_policy_denial::{
     GenerationHumanAdjudicationPolicyDenialV1Input,
     GenerationHumanAdjudicationPolicyDenialV1ReadInput, GenerationResourcePolicyDenialV1Input,
     GenerationResourcePolicyDenialV1ReadInput, PhasePolicyDenialV1TransactionError,
+};
+pub use store::qualification_reconciliation::{
+    QualificationPlanStoreSummaryV1, QualificationPlanTerminalReceiptSummaryV1,
 };
 pub use store::resource_attempt_result::{
     GenerationResourceAttemptResultV1Input, GenerationResourceAttemptResultV1ReadInput,

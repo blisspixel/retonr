@@ -3,7 +3,7 @@ use rewrite_model_store::StoreError;
 use super::{ArtifactInstallationKey, ArtifactRepositoryError, ArtifactRepositoryErrorKind};
 use crate::{
     ArtifactImportError, ArtifactInventoryError, ArtifactReconciliationError, ArtifactRemovalError,
-    ArtifactSetImportError,
+    ArtifactSetImportError, CandidateGenerationEvidenceRepositoryError,
 };
 
 pub(crate) fn store_error_kind(error: &StoreError) -> ArtifactRepositoryErrorKind {
@@ -36,6 +36,7 @@ pub(crate) fn store_error_kind(error: &StoreError) -> ArtifactRepositoryErrorKin
         | StoreError::InvalidDecision(_)
         | StoreError::CorruptRecord
         | StoreError::InvalidActiveBinding => Kind::CorruptState,
+        StoreError::LegacyGenerationActivationDeauthorized => Kind::InvalidInput,
         StoreError::UnsupportedSchema(_) | StoreError::MigrationRequired { .. } => {
             Kind::IncompatibleState
         }
@@ -189,5 +190,22 @@ pub(crate) fn map_reconciliation_error(
             key: ArtifactInstallationKey::from_stored(&selection),
         },
         other => ArtifactRepositoryError::Reconciliation(other),
+    }
+}
+
+pub(super) fn generation_evidence_error_kind(
+    error: &CandidateGenerationEvidenceRepositoryError,
+) -> ArtifactRepositoryErrorKind {
+    use ArtifactRepositoryErrorKind as Kind;
+    use CandidateGenerationEvidenceRepositoryError as Error;
+    match error {
+        Error::StorageIo(_) | Error::EvidenceBundle(_) => Kind::Operational,
+        Error::NotInitialized => Kind::NotInitialized,
+        Error::AlreadyInitialized | Error::UnsafeBoundary | Error::RootIdentityMismatch => {
+            Kind::Conflict
+        }
+        Error::StorageInUse => Kind::InUse,
+        Error::InvalidRootMarker | Error::StorageContract(_) => Kind::CorruptState,
+        Error::StorageChanged => Kind::ConcurrentModification,
     }
 }

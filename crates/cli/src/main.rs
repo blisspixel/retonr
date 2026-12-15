@@ -16,6 +16,7 @@ use crate::args::{Cli, Command};
 use crate::contract::{CommandName, ErrorEnvelope, ReportFormat, SuccessEnvelope};
 use crate::failure::RunFailure;
 
+mod active_generation;
 mod args;
 
 mod check;

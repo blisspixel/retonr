@@ -8,7 +8,8 @@ pub(crate) use error_kind::{map_import_error, map_reconciliation_error};
 
 use rewrite_model::{ArtifactId, ArtifactSetId};
 use rewrite_model_store::{
-    StoreError, StoredArtifactInstallation, StoredArtifactSetInstallation, WriteDisposition,
+    ActiveGenerationBindingLoadError, StoreError, StoredArtifactInstallation,
+    StoredArtifactSetInstallation, WriteDisposition,
 };
 use thiserror::Error;
 
@@ -19,8 +20,8 @@ use crate::{
     ArtifactRemovalResult, ArtifactSetImportDisposition, ArtifactSetImportError,
     ArtifactSetImportResult, ArtifactSetInventoryError, ArtifactSetLeaseError,
     ArtifactSetReconciliationError, ArtifactSetRemovalError, ArtifactSetRemovalResult,
-    OllamaModelImportError, OllamaRuntimeImportError,
-    runtime_artifact_set_lease::set_lease_error_kind,
+    CandidateGenerationEvidenceRepositoryError, OllamaModelImportError, OllamaRuntimeImportError,
+    QualificationReconciliationInspection, runtime_artifact_set_lease::set_lease_error_kind,
 };
 
 /// Stable application-level classification for repository failures.
@@ -305,6 +306,8 @@ pub struct ArtifactRepositoryPendingOperations {
     pub artifact_removals: Vec<ArtifactInstallationKey>,
     /// Exact prepared artifact-set-removal generations in set-identity order.
     pub artifact_set_removals: Vec<ArtifactSetInstallationKey>,
+    /// Read-only qualification plan and staging reconciliation inspection.
+    pub qualification_reconciliation: QualificationReconciliationInspection,
 }
 
 /// Successful repository-level set removal or recovery result.
@@ -373,6 +376,12 @@ pub enum ArtifactRepositoryError {
     /// The fixed artifact state database could not be opened or validated.
     #[error("artifact repository state operation failed")]
     State(#[from] StoreError),
+    /// Cold inspection of the schema-20 active generation binding failed.
+    #[error("active generation binding inspection failed")]
+    ActiveGenerationLoad(#[from] ActiveGenerationBindingLoadError),
+    /// Candidate generation evidence repository operation failed.
+    #[error(transparent)]
+    GenerationEvidence(#[from] CandidateGenerationEvidenceRepositoryError),
     /// Offline artifact import failed.
     #[error(transparent)]
     Import(#[from] ArtifactImportError),
@@ -472,6 +481,17 @@ impl ArtifactRepositoryError {
             Self::DataDirectoryIo(_) => ArtifactRepositoryErrorKind::Operational,
             Self::MigrationFailed { source, .. } => source.kind(),
             Self::State(error) => error_kind::store_error_kind(error),
+            Self::ActiveGenerationLoad(error) => match error {
+                ActiveGenerationBindingLoadError::QualificationInvalidated { .. }
+                | ActiveGenerationBindingLoadError::CorruptRecord
+                | ActiveGenerationBindingLoadError::MissingParent => {
+                    ArtifactRepositoryErrorKind::CorruptState
+                }
+                ActiveGenerationBindingLoadError::Database(store_error) => {
+                    error_kind::store_error_kind(store_error)
+                }
+            },
+            Self::GenerationEvidence(error) => error_kind::generation_evidence_error_kind(error),
             Self::Import(error) => error_kind::import_error_kind(error),
             Self::SetImport(error) => error_kind::set_import_error_kind(error),
             Self::OllamaModelImport(error) => error.kind(),

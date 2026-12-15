@@ -133,7 +133,7 @@ fn includes_only_fully_validated_active_bindings() {
     let binding = store
         .activate(
             ActivationId::from_digest(Digest::sha256(b"inventory activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &value.installed,
             &qualification_id(&value),
         )
@@ -150,12 +150,13 @@ fn returns_multiple_bindings_in_domain_role_order() {
         ArtifactStateStore::open(&directory.path().join("state.db")).expect("open artifact state");
     let mut value = fixture();
     value.manifest.declared_capabilities.roles =
-        vec![ArtifactRole::Generation, ArtifactRole::Embedding];
-    value.qualification.supported_roles = vec![ArtifactRole::Generation, ArtifactRole::Embedding];
+        vec![ArtifactRole::Embedding, ArtifactRole::SpeechRecognition];
+    value.qualification.supported_roles =
+        vec![ArtifactRole::Embedding, ArtifactRole::SpeechRecognition];
     populate(&mut store, &value);
     for (role, label) in [
+        (ArtifactRole::SpeechRecognition, b"speech".as_slice()),
         (ArtifactRole::Embedding, b"embedding".as_slice()),
-        (ArtifactRole::Generation, b"generation".as_slice()),
     ] {
         store
             .activate(
@@ -175,7 +176,7 @@ fn returns_multiple_bindings_in_domain_role_order() {
         .collect();
     assert_eq!(
         roles,
-        vec![ArtifactRole::Generation, ArtifactRole::Embedding]
+        vec![ArtifactRole::Embedding, ArtifactRole::SpeechRecognition]
     );
 }
 
@@ -189,7 +190,7 @@ fn any_invalidation_rejects_inventory_binding_with_bounded_lookup() {
     let binding = store
         .activate(
             ActivationId::from_digest(Digest::sha256(b"bounded invalidation activation")),
-            ArtifactRole::Generation,
+            ArtifactRole::Embedding,
             &value.installed,
             &qualification_id(&value),
         )

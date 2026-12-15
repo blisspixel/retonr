@@ -460,12 +460,14 @@ fn fake_generation_qualification(
     }
 }
 
-fn activate_imported_fake(root: &std::path::Path) -> std::path::PathBuf {
+fn seed_historical_legacy_v1_generation(
+    root: &std::path::Path,
+) -> (std::path::PathBuf, String, String) {
     use rewrite_model::{
         ARTIFACT_MANIFEST_SCHEMA_VERSION, ActivationId, ArtifactId, ArtifactManifest, ArtifactRole,
         ArtifactSource, DeclaredCapabilities, InstalledArtifact, LicenseRecord,
     };
-    use rewrite_model_store::ArtifactStateStore;
+    use rewrite_model_store::{ArtifactStateStore, StoreError};
     use rewrite_types::Digest;
 
     let artifact_bytes = b"cli conformance artifact";
@@ -516,7 +518,7 @@ fn activate_imported_fake(root: &std::path::Path) -> std::path::PathBuf {
         .success();
     let installed = InstalledArtifact {
         artifact_id: artifact_id.clone(),
-        artifact_digest: digest,
+        artifact_digest: digest.clone(),
         byte_size: u64::try_from(artifact_bytes.len()).expect("fixture size"),
         storage_key: format!("artifacts/{}", artifact_id.digest().as_str()),
     };
@@ -524,58 +526,89 @@ fn activate_imported_fake(root: &std::path::Path) -> std::path::PathBuf {
     let qualification_id = qualification
         .qualification_id()
         .expect("fixture qualification");
-    let mut store =
-        ArtifactStateStore::open_existing_writable_exact(&data.join("artifact-state.sqlite3"))
-            .expect("open store");
+    let db_path = data.join("artifact-state.sqlite3");
+    let mut store = ArtifactStateStore::open_existing_writable_exact(&db_path).expect("open store");
     store
         .put_qualification(&qualification)
         .expect("store qualification");
-    store
-        .activate(
+    assert!(matches!(
+        store.activate(
             ActivationId::from_digest(Digest::sha256(b"cli-conformance")),
             ArtifactRole::Generation,
             &installed,
             &qualification_id,
-        )
-        .expect("activate");
-    data
+        ),
+        Err(StoreError::LegacyGenerationActivationDeauthorized)
+    ));
+    drop(store);
+
+    insert_historical_legacy_v1_binding(
+        &db_path,
+        artifact_id.digest().as_str(),
+        digest.as_str(),
+        qualification_id.digest().as_str(),
+    );
+    (
+        data,
+        artifact_id.digest().as_str().to_owned(),
+        qualification_id.digest().as_str().to_owned(),
+    )
+}
+
+fn insert_historical_legacy_v1_binding(
+    db_path: &std::path::Path,
+    artifact_id: &str,
+    artifact_digest: &str,
+    qualification_id: &str,
+) {
+    use rusqlite::{Connection, params};
+
+    let record_json = serde_json::json!({
+        "role": "generation",
+        "artifact_id": artifact_id,
+        "artifact_digest": artifact_digest,
+        "qualification_id": qualification_id,
+    });
+    let conn = Connection::open(db_path).expect("open sqlite");
+    conn.execute(
+        "INSERT INTO active_bindings (role, artifact_id, qualification_id, record_json)
+         VALUES ('generation', ?1, ?2, ?3)",
+        params![artifact_id, qualification_id, record_json.to_string()],
+    )
+    .expect("seed historical legacy v1 row");
 }
 
 #[test]
-fn rewrite_attaches_fake_conformance_to_a_recovered_binding() {
+fn rewrite_refuses_historical_legacy_v1_generation_binding() {
     let directory = tempdir().expect("temporary directory");
     let source_doc = directory.path().join("source.txt");
     let output = directory.path().join("out.txt");
     fs::write(&source_doc, "Hello world\n").expect("write source");
-    let data = activate_imported_fake(directory.path());
-    let rewritten = binary()
+    let (data, _, _) = seed_historical_legacy_v1_generation(directory.path());
+    binary()
         .arg("--data-dir")
         .arg(&data)
         .args(["--format", "json", "rewrite"])
         .arg(&source_doc)
         .arg("--output")
         .arg(&output)
-        .output()
-        .expect("run rewrite");
-    assert!(
-        rewritten.status.success(),
-        "stderr={}",
-        String::from_utf8_lossy(&rewritten.stderr)
-    );
-    assert_eq!(fs::read(&output).expect("read output"), b"Hello world\n");
-    let report = String::from_utf8(rewritten.stdout).expect("utf8 report");
-    assert!(report.contains("\"command\": \"rewrite\""));
-    assert!(report.contains("\"backend\": \"fake\""));
-    assert!(!report.contains("Hello world"));
+        .assert()
+        .code(3)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("\"command\": \"rewrite\""))
+        .stderr(predicate::str::contains("\"code\": \"policy_refusal\""))
+        .stderr(predicate::str::contains(
+            "\"reason\": \"legacy_generation_binding_inactive\"",
+        ))
+        .stderr(predicate::str::contains("Hello world").not());
+    assert!(!output.exists(), "refused rewrite must not create output");
 }
 
 #[test]
-fn bound_artifact_keeps_marking_assurance_unresolved() {
+fn legacy_v1_binding_is_reported_inactive_and_marking_assurance_stays_unresolved() {
     let directory = tempdir().expect("temporary directory");
-    let source_doc = directory.path().join("source.txt");
-    let output = directory.path().join("out.txt");
-    fs::write(&source_doc, "Hello world\n").expect("write source");
-    let data = activate_imported_fake(directory.path());
+    let (data, artifact_id, qualification_id) =
+        seed_historical_legacy_v1_generation(directory.path());
 
     let doctor = binary()
         .arg("--data-dir")
@@ -590,12 +623,21 @@ fn bound_artifact_keeps_marking_assurance_unresolved() {
     assert_eq!(doctor_result["marking_assurance"], "unresolved");
     assert_eq!(
         doctor_result["repository"]["active_generation"]["status"],
-        "present"
+        "absent"
     );
-    let artifact_id = doctor_result["repository"]["active_generation"]["artifact_id"]
-        .as_str()
-        .expect("artifact id");
-    assert_ne!(artifact_id, "unresolved");
+    assert_eq!(
+        doctor_result["repository"]["active_generation"]["legacy_v1_generation_binding"]["status"],
+        "inactive_deauthorized"
+    );
+    assert_eq!(
+        doctor_result["repository"]["active_generation"]["legacy_v1_generation_binding"]["artifact_id"],
+        artifact_id
+    );
+    assert_eq!(
+        doctor_result["repository"]["active_generation"]["legacy_v1_generation_binding"]["qualification_id"],
+        qualification_id
+    );
+    assert!(!doctor_text.contains("\"status\": \"present\""));
     assert!(!doctor_text.contains("No known intentional marker"));
     assert!(!doctor_text.contains("absent_by_direct_inspection"));
 
@@ -606,53 +648,96 @@ fn bound_artifact_keeps_marking_assurance_unresolved() {
         .assert()
         .success()
         .stdout(predicate::str::contains("marking_assurance: unresolved"))
-        .stdout(predicate::str::contains("active_generation: present"));
-
-    let rewritten = binary()
-        .arg("--data-dir")
-        .arg(&data)
-        .args(["--format", "json", "rewrite"])
-        .arg(&source_doc)
-        .arg("--output")
-        .arg(&output)
-        .output()
-        .expect("run rewrite");
-    assert!(
-        rewritten.status.success(),
-        "stderr={}",
-        String::from_utf8_lossy(&rewritten.stderr)
-    );
-    let report = String::from_utf8(rewritten.stdout).expect("utf-8 rewrite report");
-    let report_json: serde_json::Value = serde_json::from_str(&report).expect("rewrite json");
-    let generation = &report_json["result"]["generation"];
-    assert_eq!(generation["schema_version"], 2);
-    assert_eq!(generation["marking_assurance"], "unresolved");
-    assert!(generation["artifact_id"].is_string());
-    assert!(!report.contains("Hello world"));
-    assert!(!report.contains("No known intentional marker"));
-    assert!(!report.contains("absent_by_direct_inspection"));
-
-    binary()
-        .arg("--data-dir")
-        .arg(&data)
-        .args(["--format", "text", "rewrite", "--dry-run"])
-        .arg(&source_doc)
-        .arg("--output")
-        .arg(directory.path().join("dry.txt"))
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("marking_assurance: unresolved"))
-        .stdout(predicate::str::contains("Hello world").not());
+        .stdout(predicate::str::contains("active_generation: absent"))
+        .stdout(predicate::str::contains(
+            "legacy_v1_generation_binding: inactive_deauthorized",
+        ));
 }
 
 #[test]
-fn rewrite_dry_run_diff_and_trace_are_safe_and_non_replacing() {
+fn legacy_v1_binding_model_inspection_never_reports_generation_active() {
+    let directory = tempdir().expect("temporary directory");
+    let (data, artifact_id, _) = seed_historical_legacy_v1_generation(directory.path());
+
+    let listed = binary()
+        .arg("--data-dir")
+        .arg(&data)
+        .args(["--format", "json", "model", "list"])
+        .output()
+        .expect("run model list");
+    assert!(listed.status.success());
+    let listed_json: serde_json::Value =
+        serde_json::from_slice(&listed.stdout).expect("parse model list");
+    assert_eq!(
+        listed_json["result"]["artifacts"][0]["active_roles"],
+        serde_json::json!([])
+    );
+    assert_eq!(
+        listed_json["result"]["artifacts"][0]["legacy_inactive_roles"],
+        serde_json::json!(["generation"])
+    );
+    assert_eq!(
+        listed_json["result"]["active_generation"]["status"],
+        "absent"
+    );
+    assert_eq!(
+        listed_json["result"]["active_generation"]["legacy_v1_generation_binding"]["status"],
+        "inactive_deauthorized"
+    );
+
+    let inspected = binary()
+        .arg("--data-dir")
+        .arg(&data)
+        .args(["--format", "json", "model", "inspect", &artifact_id])
+        .output()
+        .expect("run model inspect");
+    assert!(inspected.status.success());
+    let inspected_json: serde_json::Value =
+        serde_json::from_slice(&inspected.stdout).expect("parse model inspect");
+    assert_eq!(
+        inspected_json["result"]["active_roles"],
+        serde_json::json!([])
+    );
+    assert_eq!(
+        inspected_json["result"]["legacy_inactive_roles"],
+        serde_json::json!(["generation"])
+    );
+    assert_eq!(
+        inspected_json["result"]["active_generation"]["status"],
+        "absent"
+    );
+
+    let inventory = binary()
+        .arg("--data-dir")
+        .arg(&data)
+        .args(["--format", "json", "model", "inventory"])
+        .output()
+        .expect("run model inventory");
+    assert!(inventory.status.success());
+    let inventory_json: serde_json::Value =
+        serde_json::from_slice(&inventory.stdout).expect("parse model inventory");
+    assert_eq!(
+        inventory_json["result"]["registered"][0]["active_roles"],
+        serde_json::json!([])
+    );
+    assert_eq!(
+        inventory_json["result"]["registered"][0]["legacy_inactive_roles"],
+        serde_json::json!(["generation"])
+    );
+    assert_eq!(
+        inventory_json["result"]["active_generation"]["status"],
+        "absent"
+    );
+}
+
+#[test]
+fn rewrite_dry_run_and_existing_output_refusal_are_non_replacing() {
     let directory = tempdir().expect("temporary directory");
     let source_doc = directory.path().join("source.txt");
     let output = directory.path().join("out.txt");
     let trace = directory.path().join("trace.json");
     fs::write(&source_doc, "Hello world\n").expect("write source");
-    let data = activate_imported_fake(directory.path());
+    let (data, _, _) = seed_historical_legacy_v1_generation(directory.path());
 
     binary()
         .arg("-D")
@@ -664,14 +749,15 @@ fn rewrite_dry_run_diff_and_trace_are_safe_and_non_replacing() {
         .arg("--trace")
         .arg(&trace)
         .assert()
-        .success()
-        .stdout(predicate::str::contains("\"command\": \"rewrite\""))
-        .stdout(predicate::str::contains("Hello world").not())
-        .stderr(predicate::str::contains("no diff: the original was kept"));
-    assert!(!output.exists(), "dry-run must not create --output");
-    let trace_text = fs::read_to_string(&trace).expect("read trace");
-    assert!(trace_text.contains("\"command\": \"rewrite\""));
-    assert!(!trace_text.contains("Hello world"));
+        .code(3)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("\"command\": \"rewrite\""))
+        .stderr(predicate::str::contains(
+            "\"reason\": \"legacy_generation_binding_inactive\"",
+        ))
+        .stderr(predicate::str::contains("Hello world").not());
+    assert!(!output.exists(), "refused dry-run must not create --output");
+    assert!(!trace.exists(), "refused dry-run must not create --trace");
     assert_eq!(
         fs::read(&source_doc).expect("source remains"),
         b"Hello world\n"
@@ -693,11 +779,11 @@ fn rewrite_dry_run_diff_and_trace_are_safe_and_non_replacing() {
 }
 
 #[test]
-fn rewrite_in_place_dry_run_does_not_mutate() {
+fn rewrite_in_place_dry_run_with_legacy_binding_does_not_mutate() {
     let directory = tempdir().expect("temporary directory");
     let source_doc = directory.path().join("draft.txt");
     fs::write(&source_doc, "Hello world\n").expect("write source");
-    let data = activate_imported_fake(directory.path());
+    let (data, _, _) = seed_historical_legacy_v1_generation(directory.path());
 
     binary()
         .arg("-D")
@@ -705,8 +791,11 @@ fn rewrite_in_place_dry_run_does_not_mutate() {
         .args(["--format", "json", "rewrite", "-i", "--dry-run"])
         .arg(&source_doc)
         .assert()
-        .success()
-        .stdout(predicate::str::contains("\"command\": \"rewrite\""));
+        .code(3)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains(
+            "\"reason\": \"legacy_generation_binding_inactive\"",
+        ));
     assert_eq!(
         fs::read(&source_doc).expect("source remains"),
         b"Hello world\n"

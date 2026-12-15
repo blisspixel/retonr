@@ -118,6 +118,28 @@ pub enum AppError {
     /// No qualified local generation artifact is selected.
     #[error("grounded rewrite requires a selected qualified local artifact")]
     GroundedUnavailable,
+    /// Only an inactive historical legacy v1 generation binding exists.
+    #[error(
+        "legacy v1 generation binding is inactive and deauthorized; a schema-20 qualified generation binding is required"
+    )]
+    GroundedLegacyBindingInactive,
+    /// The active schema-20 generation binding's qualification was invalidated.
+    #[error("active schema-20 generation binding has been invalidated")]
+    GroundedBindingInvalidated,
+    /// The active schema-20 generation binding failed integrity verification.
+    #[error("active schema-20 generation binding failed integrity validation")]
+    GroundedBindingCorrupt,
+    /// Managed local generation requires Linux isolation and is unsupported on this host.
+    #[error(
+        "managed local generation requires Linux isolation and is unavailable on this host platform"
+    )]
+    GroundedUnsupportedPlatform,
+    /// A schema-20 binding exists, but production runtime policy is unreviewed and
+    /// no live generation operation authority is available.
+    #[error(
+        "grounded rewrite requires a reviewed production runtime policy and live generation operation authority"
+    )]
+    GroundedOperationAuthorityUnavailable,
     /// A requested artifact identity does not match the active generation binding.
     #[error("requested artifact is not the active qualified generation binding")]
     GroundedSelectionMismatch,
