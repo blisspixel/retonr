@@ -49,7 +49,7 @@ fn every_choice_and_both_presentations_normalize_to_frozen_observations() {
     }
     assert_eq!(
         frozen.as_deref(),
-        Some("69860bbf5deb30a32c46b7d922dab0f2e34ef0394da56796fb32c78e03998af6")
+        Some("e533572defd5ac6c061e29f15da5ff13569e8ff4b9d635719b21adfb3b232a2c")
     );
     assert_ne!(
         fixture.schedule.entries()[0].presentation(),

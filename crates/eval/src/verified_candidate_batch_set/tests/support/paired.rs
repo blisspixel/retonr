@@ -29,10 +29,10 @@ pub(super) fn selected_candidate_text(case_key: &str, suffix: &str, index: usize
             "Acme, 42 needs polish!".to_owned()
         }
         "eligible-rewrite" if suffix.ends_with("-a") => "Acme, 42 needs polish!".to_owned(),
-        "eligible-rewrite" => "Acme 42 needs polish?".to_owned(),
+        "eligible-rewrite" => "Acme 42 needs polish!".to_owned(),
         "eligible-zeta" if suffix.contains("equal-selected") => "Zeta, 7 needs polish!".to_owned(),
         "eligible-zeta" if suffix.ends_with("-a") => "Zeta, 7 needs polish!".to_owned(),
-        "eligible-zeta" => "Zeta 7 needs polish?".to_owned(),
+        "eligible-zeta" => "Zeta 7 needs polish!".to_owned(),
         "protected-literal" if suffix.contains("hard-gate-failed") => {
             "Retain Acme 42 exactly.".to_owned()
         }

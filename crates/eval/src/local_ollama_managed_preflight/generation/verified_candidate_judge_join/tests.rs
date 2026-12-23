@@ -77,7 +77,7 @@ fn exact_retained_closure_compiles_content_free_opaque_join() {
     // deterministic gate, schedule, durable receipt, and exact triage digest.
     assert_eq!(
         compiled.record.candidate_judge_join_id().digest().as_str(),
-        "05c87b5dbf7111e120e410a98840ed91950591fa379ba07f8bab0fa94d0c7c0c"
+        "afd241bedf63282b098e8ed41a8cc0741078d2ac419ddadb1a4a2ee00849412c"
     );
 
     let record_json = serde_json::to_string(&compiled.record).expect("join JSON");
@@ -86,7 +86,7 @@ fn exact_retained_closure_compiles_content_free_opaque_join() {
     for content in [
         "Acme 42 needs polish.",
         "Acme, 42 needs polish!",
-        "Acme 42 needs polish?",
+        "Acme 42 needs polish!",
         "selected candidate verified-join-a 1",
         "selected candidate verified-join-b 1",
         "prompt",

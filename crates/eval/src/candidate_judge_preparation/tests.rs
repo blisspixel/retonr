@@ -91,7 +91,7 @@ fn passed_authorities_prepare_frozen_exact_two_pass_requests() {
             .candidate_judge_schedule_id()
             .digest()
             .as_str(),
-        "d731f94046451587e29b1877d84db15df6662d77b34f1cfbb37f7c2e0fd16e1a"
+        "3f2fbbaebb1cac958b300e988ff423847a3b7c6bbe24d93e2715d8bb44c1263c"
     );
     assert_eq!(
         ready
@@ -99,7 +99,7 @@ fn passed_authorities_prepare_frozen_exact_two_pass_requests() {
             .request_aggregate_id()
             .digest()
             .as_str(),
-        "38472722c3ca91345523cea50ab86c7353c0cf54495b25befab37749bb12cd38"
+        "2c71330dd5b6c636b0d1027c0617dada38a92a061144a6c0adb4a04c33937b52"
     );
     let first_pass = ready
         .request_aggregate()
@@ -112,10 +112,10 @@ fn passed_authorities_prepare_frozen_exact_two_pass_requests() {
             .map(|id| id.digest().as_str())
             .collect::<Vec<_>>(),
         [
-            "5f21f0918fe1901269772780b476497841a4d2c830874bde0cd0c3976b8d7ad2",
-            "65cf939eb34e395ec12ae5c2927876aa619881e9cf86319564c770ef04b7d81e",
-            "c834b234fe00baa14e742398db57a6763636af4a1b04ea0700fc5878ec31c868",
-            "4a094c477c70671d7e523b632fe3a8f679e75c77f21187623987d24d6bf71778",
+            "c9625a643ae25a343c9e3856bebe37cc74a5ffc30ff3565fb51985af0b4bcabc",
+            "55bc6a2faf172201105014df91a6084ca85abc22a17fd00c31eacd9621925e0a",
+            "5ab4272d88fd573e82df93332e42e80c6c417cc11d6cd024e2c3e7c93842d0b9",
+            "fe272d9427f3c923d50d437288a408372bade321a353138a86ec68970f3a0074",
         ]
     );
     assert_eq!(prepared.candidate_a_calls, 24);
