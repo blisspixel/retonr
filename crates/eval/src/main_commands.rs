@@ -15,13 +15,14 @@ use rewrite_eval::{
     MAX_LOCAL_OLLAMA_PREFLIGHT_PLAN_BYTES, MAX_WATERMARK_RESEARCH_BYTES,
     MAX_WRITING_SAMPLE_LIBRARY_BYTES, build_editorial_projection_report,
     build_stage_one_smoke_projection_report, evaluate_corpus_against_linter, lint_text,
-    parse_baseline_definition, parse_claim_shadow_calibration, parse_editorial_corpus,
-    parse_hybrid_scorecard_plan, parse_judge_observation_batch,
-    parse_local_ollama_attested_preflight_plan, parse_local_ollama_bound_preflight_plan,
-    parse_local_ollama_preflight_plan, parse_suite, parse_watermark_research_corpus,
-    parse_writing_sample_library, run_attached_baseline, run_claim_shadow_calibration,
-    run_hybrid_scorecard, run_local_ollama_attested_preflight, run_local_ollama_bound_preflight,
-    run_local_ollama_preflight, run_meaning_check_suite, run_suite_with_concurrency,
+    measure_writing_sample_library_lint_rates, parse_baseline_definition,
+    parse_claim_shadow_calibration, parse_editorial_corpus, parse_hybrid_scorecard_plan,
+    parse_judge_observation_batch, parse_local_ollama_attested_preflight_plan,
+    parse_local_ollama_bound_preflight_plan, parse_local_ollama_preflight_plan, parse_suite,
+    parse_watermark_research_corpus, parse_writing_sample_library, run_attached_baseline,
+    run_claim_shadow_calibration, run_hybrid_scorecard, run_local_ollama_attested_preflight,
+    run_local_ollama_bound_preflight, run_local_ollama_preflight, run_meaning_check_suite,
+    run_suite_with_concurrency, verify_and_measure_lint_controls,
 };
 use rewrite_model::ArtifactId;
 use rewrite_types::{CancellationToken, Digest};
@@ -125,6 +126,22 @@ pub(super) fn run_corpus_commands(cli: &Cli) -> Result<Option<ExitCode>, Box<dyn
 }
 
 pub(super) fn run_lint_commands(cli: &Cli) -> Result<Option<ExitCode>, Box<dyn Error>> {
+    if let Some(path) = &cli.lint_controls {
+        let dir = cli
+            .controls_dir
+            .as_deref()
+            .ok_or("--controls-dir is required with --lint-controls")?;
+        let report = verify_and_measure_lint_controls(path, dir)?;
+        print_json(&report)?;
+        return Ok(Some(ExitCode::SUCCESS));
+    }
+    if let Some(path) = &cli.lint_writing_samples {
+        let input = read_bounded_utf8(path, MAX_WRITING_SAMPLE_LIBRARY_BYTES)?;
+        let library = parse_writing_sample_library(&input)?;
+        let report = measure_writing_sample_library_lint_rates(&library)?;
+        print_json(&report)?;
+        return Ok(Some(ExitCode::SUCCESS));
+    }
     if let Some(path) = &cli.lint_corpus {
         let input = read_bounded_utf8(path, MAX_EDITORIAL_CORPUS_BYTES)?;
         let corpus = parse_editorial_corpus(&input)?;

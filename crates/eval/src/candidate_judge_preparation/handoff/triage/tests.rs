@@ -75,7 +75,7 @@ fn reversed_eligible_subset_compiles_canonical_content_free_triage() {
     // have been permuted into lexicographic compatibility-case order.
     assert_eq!(
         compiled.relationship().digest().as_str(),
-        "44b680eb39761f946e1ea9b8aca7d5f307f5a99c4d602cbfc00663c2b180261b"
+        "828bca7c8290c0f04f7f6978f3c18086cff1e907d293707e7d36f26c2c90ffd8"
     );
     let json = std::str::from_utf8(compiled.canonical_json()).expect("UTF-8 JSON");
     let debug = format!("{compiled:?}");
@@ -84,8 +84,8 @@ fn reversed_eligible_subset_compiles_canonical_content_free_triage() {
         "Acme 42 needs polish.",
         "Zeta, 7 needs polish!",
         "Acme, 42 needs polish!",
-        "Zeta 7 needs polish?",
-        "Acme 42 needs polish?",
+        "Zeta 7 needs polish!",
+        "Acme 42 needs polish!",
         "Retain Acme 42 exactly.",
         "selected candidate triage-reversed-a 1",
         "selected candidate triage-reversed-b 1",

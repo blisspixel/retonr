@@ -24,22 +24,22 @@ const DEVELOPMENT: &[&str] = &[
     include_str!("../../../eval/fixtures/editorial_assistant_residue_v1.json"),
 ];
 
-struct HeldOut {
-    intentionally_exact: Vec<String>,
-    families: Vec<FamilyCase>,
+pub(super) struct HeldOut {
+    pub(super) intentionally_exact: Vec<String>,
+    pub(super) families: Vec<FamilyCase>,
 }
 
-struct FamilyCase {
-    rule_id: String,
-    positive: Positive,
-    clean: String,
-    quoted: String,
-    near_miss: String,
+pub(super) struct FamilyCase {
+    pub(super) rule_id: String,
+    pub(super) positive: Positive,
+    pub(super) clean: String,
+    pub(super) quoted: String,
+    pub(super) near_miss: String,
 }
 
-struct Positive {
-    text: String,
-    evidence: Vec<String>,
+pub(super) struct Positive {
+    pub(super) text: String,
+    pub(super) evidence: Vec<String>,
 }
 
 #[test]
@@ -432,7 +432,7 @@ fn density_uses_a_short_document_floor_and_a_per_thousand_word_rate() {
     );
 }
 
-fn held_out() -> HeldOut {
+pub(super) fn held_out() -> HeldOut {
     let value: Value = serde_json::from_str(HELD_OUT).expect("held-out lint fixture");
     let intentionally_exact = value["intentionally_exact"]
         .as_array()

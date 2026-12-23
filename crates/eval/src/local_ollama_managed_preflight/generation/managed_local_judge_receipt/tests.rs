@@ -142,7 +142,7 @@ fn exact_owner_derived_fields_compile_content_free_receipt() {
     for content in [
         "Acme 42 needs polish.",
         "Acme, 42 needs polish!",
-        "Acme 42 needs polish?",
+        "Acme 42 needs polish!",
         "selected candidate receipt-compiler-a 1",
         "selected candidate receipt-compiler-b 1",
         "prompt",
@@ -224,7 +224,7 @@ fn preflight_observer_binding_is_exact_ordered_and_schedule_sensitive() {
     // witnesses, native-load ID, and ordered initial-plus-seven connection span.
     assert_eq!(
         expected.as_str(),
-        "9cc64f5b430c241eb02b57d2a94a31da08787b0631ebf8fa1483c1cd762f0e40"
+        "a164d45ee31d55bf13aa70a9d058a8c140d5fe37ea5e63f1996da036bb875254"
     );
 
     let mut incomplete = managed_preflight.report().clone();

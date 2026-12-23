@@ -50,7 +50,7 @@ fn reversed_semantic_subset_has_checked_lexicographic_projection() {
     );
     assert_eq!(
         ready.compatibility_projection.plan_digest.as_str(),
-        "cdd9b2be10482dbb4158b68e3af904269a519ffadf0c48217f50b82cfa54a124"
+        "705b5663223980886b3ad00d057afe4103d9047c14b03fdf5864e45b0485c69f"
     );
     let json = serde_json::to_string(plan).expect("content-free plan JSON");
     for raw in [

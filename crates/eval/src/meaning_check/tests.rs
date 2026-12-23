@@ -1,5 +1,5 @@
 use super::{
-    MEANING_CHECK_SCHEMA_VERSION, MeaningCheckRegister, MeaningFlipKind,
+    LiteralMeaningFlipKind, MEANING_CHECK_SCHEMA_VERSION, MeaningCheckRegister, MeaningFlipKind,
     NAIVE_SURFACE_SIMILARITY_ACCEPT_BPS, run_meaning_check_suite,
 };
 
@@ -36,6 +36,31 @@ fn meaning_check_suite_passes_all_cases_and_hard_rejects_every_planted_flip() {
         report.summary.flips_rejected_by_claim_engine,
         report.summary.total_planted_flips
     );
+    assert!(report.literal_arm.passed);
+    assert_eq!(report.literal_arm.curated_cases.len(), 12);
+    assert_eq!(report.literal_arm.legitimate_false_abstentions, 0);
+    assert_eq!(report.literal_arm.legitimate_controls_total, 14);
+    assert_eq!(report.literal_arm.kind_summaries.len(), 6);
+    for kind in [
+        LiteralMeaningFlipKind::ClauseBoundary,
+        LiteralMeaningFlipKind::PolarityComma,
+        LiteralMeaningFlipKind::MoodFlip,
+        LiteralMeaningFlipKind::RestrictiveComma,
+        LiteralMeaningFlipKind::QuotationBoundary,
+        LiteralMeaningFlipKind::IdentifierCase,
+    ] {
+        let summary = report
+            .literal_arm
+            .kind_summaries
+            .iter()
+            .find(|item| item.flip_kind == kind)
+            .expect("kind summary present");
+        assert!(summary.trials >= 299);
+        assert_eq!(summary.accepted_by_touch_up, 0);
+        assert!(summary.upper_95_bound_bps <= 100);
+        assert!(summary.sufficient_evidence);
+        assert_eq!(summary.evidence_status, "sufficient");
+    }
 
     // Every register and every flip class must be represented.
     for register in [

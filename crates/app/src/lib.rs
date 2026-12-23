@@ -136,7 +136,10 @@ pub use installed_ollama_import::{
     OllamaModelImportLimits, OllamaModelImportResult, OllamaModelReference,
     PackageManifestWriteDisposition,
 };
-pub use lint::{EditorialLintService, EditorialRuleInfo};
+pub use lint::{
+    DryRunActionRecord, DryRunActionStatus, EditorialLintService, EditorialRuleInfo,
+    LintFixDryRunOutcome, MAX_DRY_RUN_PASSES,
+};
 pub use package_attestation::*;
 pub use reviewed_ollama_runtime_import::{
     OllamaRuntimeImportError, OllamaRuntimeImportEvidence, OllamaRuntimeImportLimits,

@@ -44,7 +44,7 @@ fn handoff_exposes_only_frozen_identities_and_exact_scoped_attempts() {
     );
     assert_eq!(
         handoff.compatibility_plan_digest().as_str(),
-        "3852a74dc1aa35b8d7715ccd2797f9c6023afc8d29a0fb4788af91fb2f3ea62e"
+        "b69812453897c09154fe430af42e6dc5b5afe38200d0d9a9d733d549f168b04e"
     );
 
     assert_exact_attempts(&handoff);
@@ -56,25 +56,25 @@ fn assert_exact_attempts(handoff: &CandidateJudgeRunnerHandoff<'_>) {
             "eligible-rewrite",
             "Acme 42 needs polish.",
             "Acme, 42 needs polish!",
-            "Acme 42 needs polish?",
+            "Acme 42 needs polish!",
         ),
         (
             "eligible-rewrite",
             "Acme 42 needs polish.",
             "Acme, 42 needs polish!",
-            "Acme 42 needs polish?",
+            "Acme 42 needs polish!",
         ),
         (
             "eligible-zeta",
             "Zeta 7 needs polish.",
             "Zeta, 7 needs polish!",
-            "Zeta 7 needs polish?",
+            "Zeta 7 needs polish!",
         ),
         (
             "eligible-zeta",
             "Zeta 7 needs polish.",
             "Zeta, 7 needs polish!",
-            "Zeta 7 needs polish?",
+            "Zeta 7 needs polish!",
         ),
     ];
     for (cursor, (case_key, source, candidate_a, candidate_b)) in expected.into_iter().enumerate() {

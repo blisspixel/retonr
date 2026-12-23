@@ -149,14 +149,15 @@ pub(crate) fn check_summary_pileup(
                     marker,
                     u16::try_from(occurrence).unwrap_or(u16::MAX),
                 ));
-                if matches.len() >= 3 && matches.len() > findings.remaining() {
-                    findings.refuse();
-                    return;
-                }
             }
         }
     }
-    if matches.len() >= 3 {
+    let words = super::density::count_words(text);
+    if super::density::rate_met(matches.len(), words, 3, 3) {
+        if matches.len() > findings.remaining() {
+            findings.refuse();
+            return;
+        }
         matches.sort_by_key(|&(pos, _, _)| pos);
         for (position, marker, occurrence) in matches {
             super::rules::push_finding(
@@ -203,14 +204,15 @@ pub(crate) fn check_transition_pileup(
                     marker,
                     u16::try_from(occurrence).unwrap_or(u16::MAX),
                 ));
-                if matches.len() >= 3 && matches.len() > findings.remaining() {
-                    findings.refuse();
-                    return;
-                }
             }
         }
     }
-    if matches.len() >= 3 {
+    let words = super::density::count_words(text);
+    if super::density::rate_met(matches.len(), words, 3, 3) {
+        if matches.len() > findings.remaining() {
+            findings.refuse();
+            return;
+        }
         matches.sort_by_key(|&(pos, _, _)| pos);
         for (position, marker, occurrence) in matches {
             super::rules::push_finding(

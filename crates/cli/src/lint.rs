@@ -13,6 +13,7 @@ use rewrite_app::{
 use serde::Serialize;
 
 mod directory;
+mod fix_dry_run;
 
 use crate::{
     contract::{
@@ -25,10 +26,17 @@ use crate::{
 /// Maximum findings collected for one single-document or comparative lint run.
 const SINGLE_DOCUMENT_MAXIMUM_FINDINGS: usize = 16_384;
 
+/// Execution mode for editorial lint.
+pub(crate) enum LintAction {
+    Inspect,
+    ListRules,
+    FixDryRun { output: Option<PathBuf> },
+}
+
 /// Owned arguments for editorial lint inspection.
 pub(crate) struct LintRequest {
     pub(crate) source: Option<PathBuf>,
-    pub(crate) list_rules: bool,
+    pub(crate) action: LintAction,
     pub(crate) recursive: bool,
     pub(crate) candidate: Option<PathBuf>,
     pub(crate) fail_on_findings: bool,
@@ -83,7 +91,7 @@ pub struct ComparativeLintReport {
 
 /// Inspects one or two documents against deterministic editorial rules.
 pub(crate) fn run(request: &LintRequest, format: ReportFormat) -> Result<ExitCode, RunFailure> {
-    if request.list_rules {
+    if matches!(request.action, LintAction::ListRules) {
         if request.source.is_some()
             || request.recursive
             || request.candidate.is_some()
@@ -105,6 +113,12 @@ pub(crate) fn run(request: &LintRequest, format: ReportFormat) -> Result<ExitCod
     if std::fs::symlink_metadata(source)
         .is_ok_and(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink())
     {
+        if matches!(request.action, LintAction::FixDryRun { .. }) {
+            return Err(RunFailure::usage_with(
+                CommandName::Lint,
+                "--fix-dry-run is supported only for single-document lint",
+            ));
+        }
         return directory::run(source, request, format);
     }
     if request.recursive {
@@ -112,6 +126,9 @@ pub(crate) fn run(request: &LintRequest, format: ReportFormat) -> Result<ExitCod
             CommandName::Lint,
             "--recursive requires a directory source",
         ));
+    }
+    if let LintAction::FixDryRun { output } = &request.action {
+        return fix_dry_run::run(source, request, output.as_deref(), format);
     }
     if let Some(candidate_path) = &request.candidate {
         run_comparative(

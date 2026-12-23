@@ -11,12 +11,17 @@ use rewrite_types::{Digest, ReasonCode, RewriteStatus};
 use serde::Serialize;
 
 mod fixtures;
+mod literal_arm;
 mod runner;
 mod surface_similarity;
 #[cfg(test)]
 mod tests;
 
 pub use fixtures::{MeaningCheckRegister, MeaningFlipKind};
+pub use literal_arm::{
+    LiteralArmCaseOutcome, LiteralArmControlOutcome, LiteralKindSummary, LiteralMeaningCheckReport,
+    LiteralMeaningFlipKind, run_literal_meaning_check,
+};
 pub use runner::run_meaning_check_suite;
 pub use surface_similarity::{
     NAIVE_SURFACE_SIMILARITY_ACCEPT_BPS, NaiveSurfaceSimilarityDecoyEvaluator,
@@ -210,12 +215,14 @@ pub struct MeaningCheckReport {
     pub summary: MeaningCheckSummary,
     /// Ordered per-case comparison reports.
     pub cases: Vec<MeaningCheckCaseReport>,
+    /// Literal-mode (`check` / touch-up) punctuation and identifier-case verification arm.
+    pub literal_arm: LiteralMeaningCheckReport,
 }
 
 impl MeaningCheckReport {
-    /// Returns `true` when every case and planted meaning-flip assertion passed.
+    /// Returns `true` when every case, planted flip, and literal-arm check passed.
     #[must_use]
     pub const fn is_success(&self) -> bool {
-        self.summary.passed
+        self.summary.passed && self.literal_arm.passed
     }
 }

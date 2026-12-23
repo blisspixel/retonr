@@ -122,7 +122,7 @@ pub enum SpanChange {
     Missing,
     /// The candidate span has no counterpart.
     Added,
-    /// A structural boundary moved.
+    /// A structural boundary or contiguous word run moved.
     Moved,
     /// The candidate introduced an unsafe character.
     Introduced,
@@ -211,7 +211,21 @@ pub enum GateEvidenceDetails {
     SpanFailures {
         /// Bounded redacted failures.
         failures: Vec<SpanFailure>,
+        /// Total failures observed when more than `failures.len()` existed.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        total_failures: Option<u32>,
+        /// True when alignment hit its bounded work budget before locating every change.
+        #[serde(default, skip_serializing_if = "is_false")]
+        alignment_truncated: bool,
     },
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if passes a reference to the field"
+)]
+const fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// Redacted, machine-readable evidence attached to a gate result.
@@ -429,17 +443,36 @@ fn validate_gate_details(
         Some(GateEvidenceDetails::ClaimComparison(comparison)) => {
             comparison.validate()?;
         }
-        Some(GateEvidenceDetails::SpanFailures { failures }) => {
-            validate_span_failures(failures)?;
+        Some(GateEvidenceDetails::SpanFailures {
+            failures,
+            total_failures,
+            alignment_truncated,
+        }) => {
+            validate_span_failures(failures, *total_failures, *alignment_truncated)?;
         }
         None => {}
     }
     Ok(())
 }
 
-fn validate_span_failures(failures: &[SpanFailure]) -> Result<(), EvidenceContractError> {
+fn validate_span_failures(
+    failures: &[SpanFailure],
+    total_failures: Option<u32>,
+    alignment_truncated: bool,
+) -> Result<(), EvidenceContractError> {
     if failures.is_empty() || failures.len() > MAX_SPAN_FAILURES {
         return Err(EvidenceContractError::InvalidSpanFailure);
+    }
+    if alignment_truncated && (failures.len() != 1 || total_failures.is_some()) {
+        return Err(EvidenceContractError::InvalidSpanFailure);
+    }
+    if let Some(total) = total_failures {
+        let Ok(count) = usize::try_from(total) else {
+            return Err(EvidenceContractError::InvalidSpanFailure);
+        };
+        if count <= failures.len() {
+            return Err(EvidenceContractError::InvalidSpanFailure);
+        }
     }
     failures.iter().try_for_each(validate_span_failure)
 }

@@ -174,3 +174,67 @@ fn old_gate_evidence_without_details_remains_readable() {
         Err(EvidenceContractError::InvalidCode)
     );
 }
+
+#[test]
+fn span_failures_validate_total_and_truncation_bounds() {
+    let valid_truncated = GateEvidence::new(
+        "span_failures",
+        "redacted",
+        Some(super::GateEvidenceDetails::SpanFailures {
+            failures: vec![super::SpanFailure {
+                kind: "word_changed".to_owned(),
+                ordinal: None,
+                source: Some(super::TextPoint { line: 1, column: 1 }),
+                candidate: Some(super::TextPoint { line: 1, column: 1 }),
+                change: super::SpanChange::Altered,
+            }],
+            total_failures: None,
+            alignment_truncated: true,
+        }),
+    )
+    .expect("valid truncated details");
+    let json = serde_json::to_string(&valid_truncated).expect("serialize");
+    assert!(json.contains("\"alignment_truncated\":true"));
+    let restored: GateEvidence = serde_json::from_str(&json).expect("deserialize");
+    assert_eq!(restored, valid_truncated);
+
+    let invalid_total = GateEvidence::new(
+        "span_failures",
+        "redacted",
+        Some(super::GateEvidenceDetails::SpanFailures {
+            failures: vec![super::SpanFailure {
+                kind: "word_changed".to_owned(),
+                ordinal: None,
+                source: Some(super::TextPoint { line: 1, column: 1 }),
+                candidate: None,
+                change: super::SpanChange::Missing,
+            }],
+            total_failures: Some(1),
+            alignment_truncated: false,
+        }),
+    );
+    assert_eq!(
+        invalid_total,
+        Err(EvidenceContractError::InvalidSpanFailure)
+    );
+
+    let invalid_combo = GateEvidence::new(
+        "span_failures",
+        "redacted",
+        Some(super::GateEvidenceDetails::SpanFailures {
+            failures: vec![super::SpanFailure {
+                kind: "word_changed".to_owned(),
+                ordinal: None,
+                source: Some(super::TextPoint { line: 1, column: 1 }),
+                candidate: None,
+                change: super::SpanChange::Missing,
+            }],
+            total_failures: Some(5),
+            alignment_truncated: true,
+        }),
+    );
+    assert_eq!(
+        invalid_combo,
+        Err(EvidenceContractError::InvalidSpanFailure)
+    );
+}

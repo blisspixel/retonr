@@ -286,18 +286,44 @@ fn run(cli: Cli) -> Result<ExitCode, (RunFailure, ReportFormat)> {
             recursive,
             candidate,
             fail_on_findings,
-        } => lint::run(
-            &lint::LintRequest {
-                source,
-                list_rules,
-                recursive,
-                candidate,
-                fail_on_findings,
-                color,
-            },
-            format,
-        )
-        .map_err(|error| (error, format)),
+            fix_dry_run,
+            output,
+        } => {
+            let action = if list_rules {
+                if source.is_some()
+                    || recursive
+                    || candidate.is_some()
+                    || fail_on_findings
+                    || fix_dry_run
+                    || output.is_some()
+                {
+                    return Err((
+                        RunFailure::usage_with(
+                            CommandName::Lint,
+                            "--list-rules cannot be combined with input paths or lint flags",
+                        ),
+                        format,
+                    ));
+                }
+                lint::LintAction::ListRules
+            } else if fix_dry_run {
+                lint::LintAction::FixDryRun { output }
+            } else {
+                lint::LintAction::Inspect
+            };
+            lint::run(
+                &lint::LintRequest {
+                    source,
+                    action,
+                    recursive,
+                    candidate,
+                    fail_on_findings,
+                    color,
+                },
+                format,
+            )
+            .map_err(|error| (error, format))
+        }
     }
 }
 

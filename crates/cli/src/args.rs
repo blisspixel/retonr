@@ -327,5 +327,11 @@ pub(crate) enum Command {
         /// Return exit code 3 when findings are detected (or when new findings are introduced with --candidate).
         #[arg(long)]
         fail_on_findings: bool,
+        /// Propose and verify deterministic fixes one by one, then run touch-up check.
+        #[arg(long = "fix-dry-run")]
+        fix_dry_run: bool,
+        /// Write the accepted fix-dry-run candidate to a new file only when `check` accepts it.
+        #[arg(short, long, value_name = "PATH", requires = "fix_dry_run")]
+        output: Option<PathBuf>,
     },
 }

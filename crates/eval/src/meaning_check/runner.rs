@@ -104,7 +104,8 @@ pub fn run_meaning_check_suite(workers: usize) -> MeaningCheckReport {
         .flat_map(|case| case.planted_flips.iter())
         .filter(|flip| flip.claim_engine_rejected)
         .count();
-    let passed = cases.iter().all(|case| case.case_passed);
+    let literal_arm = super::literal_arm::run_literal_meaning_check();
+    let passed = cases.iter().all(|case| case.case_passed) && literal_arm.passed;
 
     MeaningCheckReport {
         schema_version: MEANING_CHECK_SCHEMA_VERSION,
@@ -121,6 +122,7 @@ pub fn run_meaning_check_suite(workers: usize) -> MeaningCheckReport {
             flips_rejected_by_claim_engine,
         },
         cases,
+        literal_arm,
     }
 }
 

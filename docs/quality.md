@@ -153,6 +153,22 @@ Line count is a signal. Cohesion and dependency direction decide the design.
 
 ## Required continuous integration
 
+For a fast local preflight before pushing, run:
+
+```console
+cargo fmt --check
+cargo check --locked --workspace --all-targets --all-features
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo test --locked --workspace --all-features
+cargo test --locked --workspace --all-features --doc
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --all-features --no-deps
+cargo build --locked --workspace --all-features --release
+./scripts/check-repository.ps1
+npm ci --ignore-scripts
+npm run lint:markdown
+python3 scripts/tests/third_party_notices.py
+```
+
 Every pull request runs:
 
 ```console

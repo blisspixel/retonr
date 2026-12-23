@@ -37,43 +37,77 @@ pub(crate) fn unsafe_details(source: &str, candidate: &str) -> Option<GateEviden
 }
 
 pub(crate) fn literal_token_details(source: &str, candidate: &str) -> Option<GateEvidenceDetails> {
-    let failure = match crate::semantic::first_literal_token_change(source, candidate)? {
-        crate::semantic::LiteralTokenChange::Altered {
-            source_at,
-            candidate_at,
-        } => SpanFailure {
-            kind: "word_changed".to_owned(),
-            ordinal: None,
-            source: point_at(source, source_at),
-            candidate: point_at(candidate, candidate_at),
-            change: SpanChange::Altered,
-        },
-        crate::semantic::LiteralTokenChange::Missing { source_at } => SpanFailure {
-            kind: "word_changed".to_owned(),
-            ordinal: None,
-            source: point_at(source, source_at),
-            candidate: None,
-            change: SpanChange::Missing,
-        },
-        crate::semantic::LiteralTokenChange::Added { candidate_at } => SpanFailure {
-            kind: "word_changed".to_owned(),
-            ordinal: None,
-            source: None,
-            candidate: point_at(candidate, candidate_at),
-            change: SpanChange::Added,
-        },
-    };
-    if failure.source.is_none() && failure.candidate.is_none() {
-        return None;
+    let alignment = crate::semantic::literal_token_changes(source, candidate, MAX_FAILURES)?;
+    let mut failures = Vec::with_capacity(alignment.changes.len());
+    for change in alignment.changes {
+        let failure = match change {
+            crate::semantic::LiteralTokenChange::Altered {
+                source_at,
+                candidate_at,
+            } => SpanFailure {
+                kind: "word_changed".to_owned(),
+                ordinal: None,
+                source: point_at(source, source_at),
+                candidate: point_at(candidate, candidate_at),
+                change: SpanChange::Altered,
+            },
+            crate::semantic::LiteralTokenChange::Missing { source_at } => SpanFailure {
+                kind: "word_changed".to_owned(),
+                ordinal: None,
+                source: point_at(source, source_at),
+                candidate: None,
+                change: SpanChange::Missing,
+            },
+            crate::semantic::LiteralTokenChange::Added { candidate_at } => SpanFailure {
+                kind: "word_changed".to_owned(),
+                ordinal: None,
+                source: None,
+                candidate: point_at(candidate, candidate_at),
+                change: SpanChange::Added,
+            },
+            crate::semantic::LiteralTokenChange::Moved {
+                source_at,
+                candidate_at,
+            } => SpanFailure {
+                kind: "word_changed".to_owned(),
+                ordinal: None,
+                source: point_at(source, source_at),
+                candidate: point_at(candidate, candidate_at),
+                change: SpanChange::Moved,
+            },
+        };
+        if failure.source.is_some() || failure.candidate.is_some() {
+            failures.push(failure);
+        }
     }
-    details(vec![failure])
+    let total_failures = alignment
+        .total_changes
+        .and_then(|total| u32::try_from(total).ok())
+        .filter(|total| usize::try_from(*total).is_ok_and(|n| n > failures.len()));
+    let alignment_truncated = alignment.total_changes.is_none();
+    if alignment_truncated && failures.len() > 1 {
+        failures.truncate(1);
+    }
+    details_with_bounds(failures, total_failures, alignment_truncated)
 }
 
 fn details(failures: Vec<SpanFailure>) -> Option<GateEvidenceDetails> {
+    details_with_bounds(failures, None, false)
+}
+
+fn details_with_bounds(
+    failures: Vec<SpanFailure>,
+    total_failures: Option<u32>,
+    alignment_truncated: bool,
+) -> Option<GateEvidenceDetails> {
     if failures.is_empty() {
         return None;
     }
-    let details = GateEvidenceDetails::SpanFailures { failures };
+    let details = GateEvidenceDetails::SpanFailures {
+        failures,
+        total_failures,
+        alignment_truncated,
+    };
     rewrite_types::GateEvidence::new("span_failures", "redacted span locations", Some(details))
         .ok()
         .and_then(|evidence| evidence.details)

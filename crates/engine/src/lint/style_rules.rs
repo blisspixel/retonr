@@ -180,6 +180,12 @@ fn repeated_findings(
             message,
         );
         finding.span = findings.locate(text, start, start.saturating_add(evidence.len()));
+        finding.action = Some(super::actions::propose_action(
+            text,
+            rule.id(),
+            evidence,
+            finding.span,
+        ));
         if eligible < minimum {
             pending.push(finding);
         } else {

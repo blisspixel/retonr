@@ -53,7 +53,7 @@ pub use links::{
 };
 pub use meaning_invariants::{
     ClaimComparisonSemanticEvaluator, MEANING_INVARIANTS_GATE, MeaningInvariantReport,
-    MeaningInvariantViolationKind, check_meaning_invariants,
+    MeaningInvariantViolationKind, check_meaning_invariants, check_touch_up_invariants,
 };
 pub use policy::validate_rewrite_options;
 pub use protection::{
