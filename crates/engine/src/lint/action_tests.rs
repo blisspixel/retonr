@@ -109,3 +109,30 @@ fn held_out_automated_actions_clear_their_family_without_new_findings() {
         automated_families.len()
     );
 }
+
+#[test]
+fn numeric_en_dash_ranges_and_long_doc_transition_spacing_stay_clean() {
+    let ranges = "Records span 1999\u{2013}2003, 2004\u{2013}2008, 10\u{2013}20, and 30\u{2013}40.";
+    assert_eq!(lint_text(ranges), []);
+
+    let spaced = "North \u{2013} south \u{2013} east \u{2013} west.";
+    assert_eq!(
+        lint_text(spaced)
+            .iter()
+            .filter(|finding| finding.rule_id == "excessive_dash_density")
+            .count(),
+        3
+    );
+
+    let filler = "word ".repeat(1_050);
+    let spaced_transitions =
+        format!("Moreover, a. {filler}Furthermore, b. {filler}Additionally, c.");
+    assert_eq!(lint_text(&spaced_transitions), []);
+
+    let spaced_summaries =
+        format!("In summary, a. {filler}Ultimately, b. {filler}In conclusion, c.");
+    assert_eq!(lint_text(&spaced_summaries), []);
+
+    let short_pileup = "Moreover, a. Furthermore, b. Additionally, c.";
+    assert_eq!(lint_text(short_pileup).len(), 3);
+}

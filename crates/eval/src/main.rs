@@ -39,6 +39,8 @@ struct Cli {
             "ollama_attested_preflight",
             "ollama_bound_preflight",
             "lint_corpus",
+            "lint_controls",
+            "lint_writing_samples",
             "lint",
             "project_smoke",
             "project_editorial",
@@ -54,6 +56,8 @@ struct Cli {
             "ollama_attested_preflight",
             "ollama_bound_preflight",
             "lint_corpus",
+            "lint_controls",
+            "lint_writing_samples",
             "lint",
             "project_smoke",
             "project_editorial",
@@ -340,10 +344,64 @@ struct Cli {
             "ollama_preflight",
             "ollama_attested_preflight",
             "ollama_bound_preflight",
-            "lint_corpus"
+            "lint_corpus",
+            "lint_controls",
+            "lint_writing_samples"
         ]
     )]
     lint: Option<PathBuf>,
+    /// Verify offline SHA-256 lint control files under --controls-dir and report firing rates.
+    #[arg(
+        long,
+        value_name = "MANIFEST",
+        requires = "controls_dir",
+        conflicts_with_all = [
+            "suite",
+            "editorial_corpus",
+            "writing_samples",
+            "watermark_research",
+            "claim_shadow_calibration",
+            "baseline",
+            "hybrid_scorecard",
+            "ollama_preflight",
+            "ollama_attested_preflight",
+            "ollama_bound_preflight",
+            "lint_corpus",
+            "lint",
+            "lint_writing_samples",
+            "project_smoke",
+            "project_editorial",
+            "meaning_check"
+        ]
+    )]
+    lint_controls: Option<PathBuf>,
+    /// Local directory holding raw non-redistributed control files referenced by --lint-controls.
+    #[arg(long, value_name = "DIR", requires = "lint_controls")]
+    controls_dir: Option<PathBuf>,
+    /// Measure lint firing rates across a checked-in `WritingSampleLibrary` without emitting prose.
+    #[arg(
+        long,
+        value_name = "LIBRARY",
+        conflicts_with_all = [
+            "suite",
+            "editorial_corpus",
+            "writing_samples",
+            "watermark_research",
+            "claim_shadow_calibration",
+            "baseline",
+            "hybrid_scorecard",
+            "ollama_preflight",
+            "ollama_attested_preflight",
+            "ollama_bound_preflight",
+            "lint_corpus",
+            "lint",
+            "lint_controls",
+            "project_smoke",
+            "project_editorial",
+            "meaning_check"
+        ]
+    )]
+    lint_writing_samples: Option<PathBuf>,
     /// Bounded evaluation worker thread count.
     #[arg(long, value_name = "COUNT", default_value_t = DEFAULT_EVALUATION_WORKER_CAP)]
     workers: usize,

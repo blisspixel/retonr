@@ -15,6 +15,7 @@ mod generation_case_material;
 mod generation_qualification_preregistration;
 mod hybrid_scorecard;
 pub mod lint;
+mod lint_controls;
 mod local_judge_execution;
 mod local_ollama_attested_preflight;
 mod local_ollama_bound_preflight;
@@ -122,6 +123,13 @@ pub use hybrid_scorecard::{
 pub use lint::{
     EditorialFinding, EditorialLintEvaluationReport, EditorialLintFailure, RuleCatalog,
     evaluate_corpus_against_linter, lint_text,
+};
+pub use lint_controls::{
+    DocumentRateSummary, FamilyRateSummary, LINT_CONTROLS_SCHEMA_VERSION, LintControlEntry,
+    LintControlError, LintControlManifest, LintControlsReport, MAX_LINT_CONTROL_DOCUMENT_BYTES,
+    MAX_LINT_CONTROL_ENTRIES, MAX_LINT_CONTROL_MANIFEST_BYTES, MIN_SUFFICIENT_DOCUMENTS,
+    MIN_SUFFICIENT_WORDS, RegisterRateSummary, measure_writing_sample_library_lint_rates,
+    parse_lint_control_manifest, verify_and_measure_lint_controls,
 };
 pub use local_judge_execution::{
     LOCAL_JUDGE_RUBRIC_SCHEMA_VERSION, LocalJudgeExecution, LocalJudgeExecutionError,

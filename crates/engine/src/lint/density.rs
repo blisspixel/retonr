@@ -145,7 +145,18 @@ fn scan_dashes(text: &str, visit: &mut dyn FnMut(usize, usize) -> bool) {
         let end = if rest.starts_with('\u{2014}') {
             index + '\u{2014}'.len_utf8()
         } else if rest.starts_with('\u{2013}') {
-            index + '\u{2013}'.len_utf8()
+            let en_end = index + '\u{2013}'.len_utf8();
+            let numeric_range = text.as_bytes()[..index]
+                .last()
+                .is_some_and(u8::is_ascii_digit)
+                && text.as_bytes()[en_end..]
+                    .first()
+                    .is_some_and(u8::is_ascii_digit);
+            if numeric_range {
+                index = en_end;
+                continue;
+            }
+            en_end
         } else if rest.starts_with(" -- ") {
             index + 4
         } else {
