@@ -1,7 +1,12 @@
+#[path = "semantic/alignment.rs"]
+mod alignment;
+
 use rewrite_types::{
     Digest, GateStatus, RewriteMode, RewriteUnitId, SemanticAssessment, SemanticEvidence,
     SemanticEvidenceCode, SemanticEvidenceDetails,
 };
+
+pub(crate) use alignment::{LiteralTokenChange, literal_token_changes};
 
 pub(crate) fn evidence_matches(
     assessment: &SemanticAssessment,
@@ -77,58 +82,20 @@ const fn evidence(code: SemanticEvidenceCode) -> SemanticEvidence {
 }
 
 /// The first literal token that differs, without the token text.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum LiteralTokenChange {
-    /// Both sides have a token here and the tokens differ.
-    Altered {
-        /// Byte offset of the source token.
-        source_at: usize,
-        /// Byte offset of the candidate token.
-        candidate_at: usize,
-    },
-    /// The source has a token the candidate does not.
-    Missing {
-        /// Byte offset of the source token.
-        source_at: usize,
-    },
-    /// The candidate has a token the source does not.
-    Added {
-        /// Byte offset of the candidate token.
-        candidate_at: usize,
-    },
-}
-
+#[cfg(test)]
 pub(crate) fn first_literal_token_change(
     source: &str,
     candidate: &str,
 ) -> Option<LiteralTokenChange> {
-    let source_tokens = lexical_token_spans(source);
-    let candidate_tokens = lexical_token_spans(candidate);
-    for index in 0..source_tokens.len().max(candidate_tokens.len()) {
-        match (source_tokens.get(index), candidate_tokens.get(index)) {
-            (Some(left), Some(right)) if left.text != right.text => {
-                return Some(LiteralTokenChange::Altered {
-                    source_at: left.at,
-                    candidate_at: right.at,
-                });
-            }
-            (Some(left), None) => {
-                return Some(LiteralTokenChange::Missing { source_at: left.at });
-            }
-            (None, Some(right)) => {
-                return Some(LiteralTokenChange::Added {
-                    candidate_at: right.at,
-                });
-            }
-            _ => {}
-        }
-    }
-    None
+    literal_token_changes(source, candidate, 1)?
+        .changes
+        .into_iter()
+        .next()
 }
 
-struct LexicalToken {
-    text: String,
-    at: usize,
+pub(super) struct LexicalToken {
+    pub(super) text: String,
+    pub(super) at: usize,
 }
 
 fn lexical_tokens(text: &str) -> Vec<String> {
@@ -138,7 +105,7 @@ fn lexical_tokens(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn lexical_token_spans(text: &str) -> Vec<LexicalToken> {
+pub(super) fn lexical_token_spans(text: &str) -> Vec<LexicalToken> {
     let mut tokens = Vec::new();
     let mut current = String::new();
     let mut current_at = 0;
@@ -227,9 +194,8 @@ mod tests {
         let change = super::first_literal_token_change(source, candidate).expect("token change");
         assert_eq!(
             change,
-            super::LiteralTokenChange::Altered {
+            super::LiteralTokenChange::Missing {
                 source_at: source.find("which").expect("source word"),
-                candidate_at: candidate.find("better").expect("candidate word"),
             }
         );
         assert!(super::first_literal_token_change("Hello world", "Hello, world!").is_none());

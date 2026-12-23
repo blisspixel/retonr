@@ -101,3 +101,146 @@ fn clean_text_produces_no_findings() {
     let findings = lint_text(text);
     assert_eq!(findings, []);
 }
+
+#[test]
+fn literal_check_abstaining_reference_revisions_locate_all_word_changes() {
+    let corpora = [
+        "editorial_quality_v1.json",
+        "editorial_slop_v1.json",
+        "editorial_prose_v1.json",
+        "editorial_model_impressions_v1.json",
+        "editorial_assistant_residue_v1.json",
+    ];
+    let mut reference_count = 0_usize;
+    let mut abstained_semantic = 0_usize;
+    let mut protected_changed = 0_usize;
+    let mut rewritten = 0_usize;
+    let mut located_changes = 0_usize;
+
+    for name in corpora {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("fixtures")
+            .join(name);
+        let content = std::fs::read_to_string(&path).expect("read corpus");
+        let corpus = parse_editorial_corpus(&content).expect("parse corpus");
+        for case in &corpus.cases {
+            if let Some(reference) = case.reference_revision.as_deref() {
+                reference_count += 1;
+                match replay_literal_abstention(case, reference) {
+                    ReplayResult::SemanticAbstained(located) => {
+                        abstained_semantic += 1;
+                        located_changes += located;
+                    }
+                    ReplayResult::ProtectedChanged => protected_changed += 1,
+                    ReplayResult::Rewritten => rewritten += 1,
+                }
+            }
+        }
+    }
+    assert_eq!(reference_count, 59);
+    assert_eq!(rewritten, 2);
+    assert_eq!(protected_changed, 17);
+    assert_eq!(abstained_semantic, 40);
+    assert_eq!(located_changes, 90);
+}
+
+enum ReplayResult {
+    SemanticAbstained(usize),
+    ProtectedChanged,
+    Rewritten,
+}
+
+fn replay_literal_abstention(
+    case: &crate::editorial_corpus::EditorialCase,
+    reference: &str,
+) -> ReplayResult {
+    use rewrite_engine::{
+        CancellationToken, LiteralSemanticEvaluator, ProvidedCandidateGenerator, RewriteEngine,
+        StructureAssessment, StructureValidator,
+    };
+    use rewrite_types::{
+        Atomicity, Digest, DocumentId, DocumentIr, GateEvidenceDetails, MediaType, ReasonCode,
+        RewriteMode, RewriteOptions, RewriteStatus, RewriteUnit, RewriteUnitId, SourceSpan,
+        StructuralFingerprint,
+    };
+
+    struct NewlineStructure;
+    impl StructureValidator for NewlineStructure {
+        fn validate(&self, unit: &RewriteUnit, candidate: &str) -> StructureAssessment {
+            if unit.text.matches('\n').count() == candidate.matches('\n').count() {
+                StructureAssessment::Preserved
+            } else {
+                StructureAssessment::Changed
+            }
+        }
+    }
+
+    let digest = Digest::sha256(case.source.as_bytes());
+    let doc_id = DocumentId::from_digest(&digest);
+    let document = DocumentIr::new(
+        digest.clone(),
+        MediaType::PlainText,
+        vec![RewriteUnit {
+            id: RewriteUnitId::new(&doc_id, 0),
+            source_span: SourceSpan::new(0, case.source.len()).expect("span"),
+            text: case.source.clone(),
+        }],
+        StructuralFingerprint {
+            kind: "plain_text_v1".to_owned(),
+            digest,
+        },
+    )
+    .expect("valid document");
+    let generator = ProvidedCandidateGenerator::new(vec![reference.to_owned()]);
+    let engine = RewriteEngine::new(&generator, &LiteralSemanticEvaluator, &NewlineStructure);
+    let options = RewriteOptions {
+        mode: RewriteMode::Literal,
+        atomicity: Atomicity::Document,
+        protected_terms: case.protected_terms.clone(),
+        ..RewriteOptions::default()
+    };
+    let outcome = engine
+        .run(&document, &options, &CancellationToken::new())
+        .expect("engine runs");
+    match (outcome.status, outcome.reason) {
+        (RewriteStatus::Rewritten, None) => return ReplayResult::Rewritten,
+        (RewriteStatus::Abstained, Some(ReasonCode::ProtectedValueChanged)) => {
+            return ReplayResult::ProtectedChanged;
+        }
+        (RewriteStatus::Abstained, Some(ReasonCode::SemanticUncertain)) => {}
+        other => panic!("unexpected verdict for {}: {other:?}", case.id),
+    }
+    let mut case_failures = Vec::new();
+    for assessment in &outcome.assessments {
+        for gate in &assessment.gates {
+            if gate.gate_id == "semantic_fidelity" {
+                for ev in &gate.evidence {
+                    if let Some(GateEvidenceDetails::SpanFailures {
+                        failures,
+                        alignment_truncated,
+                        ..
+                    }) = &ev.details
+                    {
+                        assert!(!*alignment_truncated, "{}", case.id);
+                        case_failures.extend(failures.iter().cloned());
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        !case_failures.is_empty(),
+        "missing word_changed spans for {}",
+        case.id
+    );
+    for failure in &case_failures {
+        assert_eq!(failure.kind, "word_changed", "{}", case.id);
+        if let Some(pt) = failure.source {
+            assert!(pt.line >= 1 && pt.column >= 1);
+        }
+        if let Some(pt) = failure.candidate {
+            assert!(pt.line >= 1 && pt.column >= 1);
+        }
+    }
+    ReplayResult::SemanticAbstained(case_failures.len())
+}

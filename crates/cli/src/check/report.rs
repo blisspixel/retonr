@@ -391,7 +391,8 @@ pub(crate) fn located_spans(record: &RewriteRecord) -> Vec<LocatedSpan> {
     for assessment in &record.assessments {
         for gate in &assessment.gates {
             for evidence in &gate.evidence {
-                let Some(GateEvidenceDetails::SpanFailures { failures }) = &evidence.details else {
+                let Some(GateEvidenceDetails::SpanFailures { failures, .. }) = &evidence.details
+                else {
                     continue;
                 };
                 for failure in failures {
@@ -421,12 +422,58 @@ pub(crate) fn first_located_span(record: &RewriteRecord) -> Option<LocatedSpan> 
 
 pub(crate) fn append_span_lines(text: &mut String, record: &RewriteRecord) {
     use std::fmt::Write as _;
-    for span in located_spans(record) {
-        let _ = writeln!(
-            text,
-            "line {} col {}: {} {}",
-            span.line, span.column, span.kind, span.change
-        );
+    for assessment in &record.assessments {
+        for gate in &assessment.gates {
+            for evidence in &gate.evidence {
+                let Some(GateEvidenceDetails::SpanFailures {
+                    failures,
+                    total_failures,
+                    alignment_truncated,
+                }) = &evidence.details
+                else {
+                    continue;
+                };
+                let is_word_changes = failures.iter().any(|item| item.kind == "word_changed");
+                if is_word_changes {
+                    if *alignment_truncated {
+                        let _ = writeln!(
+                            text,
+                            "word changes: too many changes to align; touch-up accepts none of them"
+                        );
+                    } else if let Some(total) = total_failures
+                        .map_or(failures.len(), |count| {
+                            usize::try_from(count).unwrap_or(usize::MAX)
+                        })
+                        .checked_sub(0)
+                        .filter(|&count| count > 1)
+                    {
+                        let _ =
+                            writeln!(text, "{total} word changes; touch-up accepts none of them");
+                    }
+                }
+                for failure in failures {
+                    let Some(point) = failure.source.or(failure.candidate) else {
+                        continue;
+                    };
+                    let _ = writeln!(
+                        text,
+                        "line {} col {}: {} {}",
+                        point.line,
+                        point.column,
+                        failure.kind,
+                        span_change_name(failure.change)
+                    );
+                }
+                if is_word_changes
+                    && let Some(extra) = total_failures
+                        .and_then(|count| usize::try_from(count).ok())
+                        .and_then(|count| count.checked_sub(failures.len()))
+                        .filter(|&extra| extra > 0)
+                {
+                    let _ = writeln!(text, "... and {extra} more word changes");
+                }
+            }
+        }
     }
 }
 

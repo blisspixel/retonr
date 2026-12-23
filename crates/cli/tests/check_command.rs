@@ -567,7 +567,7 @@ fn semantic_abstention_locates_the_changed_word_without_echoing_it() {
     assert!(text.status.success(), "abstention exits 0");
     assert!(stdout.contains("abstained   original kept unchanged"));
     assert!(stdout.contains("reason: semantic_uncertain"));
-    assert!(stdout.contains("line 2 col 33: word_changed altered"));
+    assert!(stdout.contains("line 2 col 33: word_changed missing"));
     assert!(
         stdout.contains("semantic_note: touch-up accepts punctuation and capitalization only.")
     );
@@ -576,6 +576,77 @@ fn semantic_abstention_locates_the_changed_word_without_echoing_it() {
     assert!(!stdout.contains("better"));
     assert!(!stderr.contains("which"));
     assert!(!stderr.contains("better"));
+
+    let sub_source = directory.path().join("sub_orig.txt");
+    let sub_candidate = directory.path().join("sub_cand.txt");
+    fs::write(&sub_source, "Alpha beta gamma.\n").expect("write sub source");
+    fs::write(&sub_candidate, "Alpha delta gamma.\n").expect("write sub candidate");
+    let sub = Command::cargo_bin("retonr")
+        .expect("compiled CLI")
+        .args(["--format", "text", "check"])
+        .arg(&sub_source)
+        .arg(&sub_candidate)
+        .output()
+        .expect("run sub check");
+    let sub_stdout = String::from_utf8(sub.stdout).expect("sub stdout");
+    assert!(sub.status.success());
+    assert!(sub_stdout.contains("line 1 col 7: word_changed altered"));
+    assert!(!sub_stdout.contains("beta"));
+    assert!(!sub_stdout.contains("delta"));
+}
+
+#[test]
+fn semantic_abstention_locates_multiple_word_changes_moves_and_truncation() {
+    let directory = tempdir().expect("temporary directory");
+    let s1 = directory.path().join("multi_s.txt");
+    let c1 = directory.path().join("multi_c.txt");
+    fs::write(
+        &s1,
+        "First sentence stays.\nAlpha beta moved here. Second stays. Third old word. Fourth stays.\n",
+    )
+    .expect("write s1");
+    fs::write(
+        &c1,
+        "Inserted opener. First sentence stays.\nSecond stays. Alpha beta moved here. Third new word. Fourth stays.\n",
+    )
+    .expect("write c1");
+    let out = Command::cargo_bin("retonr")
+        .expect("compiled CLI")
+        .args(["--format", "text", "check"])
+        .arg(&s1)
+        .arg(&c1)
+        .output()
+        .expect("run multi check");
+    let stdout = String::from_utf8(out.stdout).expect("stdout");
+    assert!(out.status.success());
+    assert!(stdout.contains("3 word changes; touch-up accepts none of them"));
+    assert!(stdout.contains("word_changed added"));
+    assert!(stdout.contains("word_changed moved"));
+    assert!(stdout.contains("word_changed altered"));
+    assert!(!stdout.contains("Inserted"));
+    assert!(!stdout.contains("Alpha"));
+    assert!(!stdout.contains("old"));
+
+    let mut tokens_s = Vec::new();
+    let mut tokens_c = Vec::new();
+    for index in 0..33 {
+        tokens_s.push(format!("keep{index} src{index}"));
+        tokens_c.push(format!("keep{index} dst{index}"));
+    }
+    let s33 = directory.path().join("s33.txt");
+    let c33 = directory.path().join("c33.txt");
+    fs::write(&s33, tokens_s.join(" ")).expect("write s33");
+    fs::write(&c33, tokens_c.join(" ")).expect("write c33");
+    let out33 = Command::cargo_bin("retonr")
+        .expect("compiled CLI")
+        .args(["--format", "text", "check"])
+        .arg(&s33)
+        .arg(&c33)
+        .output()
+        .expect("run 33 check");
+    let stdout33 = String::from_utf8(out33.stdout).expect("stdout33");
+    assert!(stdout33.contains("33 word changes; touch-up accepts none of them"));
+    assert!(stdout33.contains("... and 1 more word changes"));
 }
 
 fn case_edit(changes: usize) -> (String, String) {

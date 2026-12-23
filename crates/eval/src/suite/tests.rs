@@ -149,8 +149,10 @@ fn span_failures(record: &rewrite_types::RewriteRecord) -> Vec<rewrite_types::Sp
     for assessment in &record.assessments {
         for gate in &assessment.gates {
             for evidence in &gate.evidence {
-                if let Some(rewrite_types::GateEvidenceDetails::SpanFailures { failures: found }) =
-                    &evidence.details
+                if let Some(rewrite_types::GateEvidenceDetails::SpanFailures {
+                    failures: found,
+                    ..
+                }) = &evidence.details
                 {
                     failures.extend(found.iter().cloned());
                 }
