@@ -14,9 +14,23 @@ use crate::contract::{
 use crate::failure::RunFailure;
 
 pub(super) fn inspect(source: &Path) -> Result<DeviceEvidenceReport, RunFailure> {
-    refuse_symlink(source)?;
-    let bytes = read_input_bounded(source, MAXIMUM_EVIDENCE_BYTES)
-        .map_err(|error| RunFailure::input_read(CommandName::ModelDeviceEvidence, &error))?;
+    let bytes = if source.as_os_str() == STANDARD_STREAM_PATH {
+        read_input_bounded(source, MAXIMUM_EVIDENCE_BYTES)
+            .map_err(|error| RunFailure::input_read(CommandName::ModelDeviceEvidence, &error))?
+    } else {
+        crate::file_input::read_direct_bounded(source, MAXIMUM_EVIDENCE_BYTES).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::InvalidInput {
+                RunFailure {
+                    command: CommandName::ModelDeviceEvidence,
+                    body: ErrorBody::new(ErrorCategory::Usage, ErrorCode::InputUnreadable, false),
+                    exit_code: std::process::ExitCode::from(EXIT_USAGE),
+                    message: "device evidence must be a regular file",
+                }
+            } else {
+                RunFailure::input_read(CommandName::ModelDeviceEvidence, &error)
+            }
+        })?
+    };
     let raw: RawEvidence = serde_json::from_slice(&bytes).map_err(|_| invalid_evidence())?;
     if raw.schema != SCHEMA {
         return Err(unsupported_evidence());
@@ -95,23 +109,6 @@ pub(super) fn inspect(source: &Path) -> Result<DeviceEvidenceReport, RunFailure>
         use_for,
         plumbing,
     })
-}
-
-fn refuse_symlink(source: &Path) -> Result<(), RunFailure> {
-    if source.as_os_str() == STANDARD_STREAM_PATH {
-        return Ok(());
-    }
-    let metadata = std::fs::symlink_metadata(source)
-        .map_err(|error| RunFailure::input_read(CommandName::ModelDeviceEvidence, &error))?;
-    if metadata.file_type().is_symlink() || !metadata.is_file() {
-        return Err(RunFailure {
-            command: CommandName::ModelDeviceEvidence,
-            body: ErrorBody::new(ErrorCategory::Usage, ErrorCode::InputUnreadable, false),
-            exit_code: std::process::ExitCode::from(EXIT_USAGE),
-            message: "device evidence must be a regular file",
-        });
-    }
-    Ok(())
 }
 
 fn honest_disclaimer(text: &str) -> bool {

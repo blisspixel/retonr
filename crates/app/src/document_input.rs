@@ -42,6 +42,16 @@ pub fn read_regular_bounded(path: &Path, limit: usize) -> io::Result<Vec<u8>> {
     RetainedInput::open(path, LinkPolicy::Follow, false)?.read(limit)
 }
 
+/// Reads a regular file without following symlinks on the leaf name.
+///
+/// # Errors
+///
+/// Returns an I/O error when the selected input is a symlink, not a regular
+/// file, exceeds `limit`, or cannot be read coherently.
+pub fn read_direct_bounded(path: &Path, limit: usize) -> io::Result<Vec<u8>> {
+    RetainedInput::open(path, LinkPolicy::Direct, false)?.read(limit)
+}
+
 /// Reads a direct regular file, refusing symbolic links, indirect ancestors and hard-linked files.
 ///
 /// # Errors

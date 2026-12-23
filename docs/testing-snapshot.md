@@ -91,15 +91,18 @@ When `status` is `abstained`, `reason` explains which gate failed. The common
 ones are `protected_value_changed` (a number, URL, email, identifier, or declared
 term differs), `structure_changed` (paragraph or newline shape differs),
 `unsafe_text` (the candidate introduced a hard control or an invisible run the
-source did not already contain), and `semantic_uncertain` (the literal token sequence changed or a meaning-altering
-punctuation or case flip occurred). Those four list up to 32 located spans as
-`line`, `column`, and kind along with total counts. A wording change reports all
-differing `word_changed` spans (altered, missing, added, and moved runs, plus an
-overflow total or truncation notice on huge edits) without echoing source tokens,
-and enforces touch-up invariants that reject clause-boundary shifts, polarity-comma
-flips, mood flips, restrictive-comma flips, quotation-boundary shifts, and
-case-sensitive identifier casing changes while keeping legitimate punctuation and
-capitalization fixes. It also prints `semantic_note`: touch-up accepts punctuation and
+source did not already contain), `semantic_mismatch` (the literal token sequence
+stayed equal under touch-up, but a meaning-altering punctuation, clause-boundary,
+quotation, or identifier-case flip failed invariant checks and reports content-free
+`meaning_invariant: <code>` lines), and `semantic_uncertain` (the literal token
+sequence changed). Protected, structure, unsafe, and `semantic_uncertain` checks list
+up to 32 located spans as `line`, `column`, and kind along with total counts. A
+wording change reports all differing `word_changed` spans (altered, missing, added,
+and moved runs, plus an overflow total or truncation notice on huge edits) without
+echoing source tokens, and touch-up invariants reject clause-boundary shifts,
+polarity-comma flips, mood flips, restrictive-comma flips, quotation-boundary shifts
+(including quote-group merges and splits), and case-sensitive identifier casing
+changes while keeping legitimate punctuation and capitalization fixes. `semantic_uncertain` also prints `semantic_note`: touch-up accepts punctuation and
 capitalization only, so removing or replacing a word, including a lint-flagged
 residue span, stays an abstention until a wider edit level is enforced. The report does not echo the protected text. A sign, fraction
 slash, or comparison operator is part of the protected quantity.

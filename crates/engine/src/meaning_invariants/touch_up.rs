@@ -24,8 +24,8 @@ pub fn check_touch_up_invariants(source: &str, candidate: &str) -> MeaningInvari
 
     let source_gaps = collect_gaps(source, &source_tokens);
     let candidate_gaps = collect_gaps(candidate, &candidate_tokens);
-    let source_quoted = quoted_token_mask(&source_gaps, source_tokens.len());
-    let candidate_quoted = quoted_token_mask(&candidate_gaps, candidate_tokens.len());
+    let source_quoted = quoted_token_groups(&source_gaps, source_tokens.len());
+    let candidate_quoted = quoted_token_groups(&candidate_gaps, candidate_tokens.len());
 
     let mut violations = BTreeSet::new();
     if source_quoted != candidate_quoted {
@@ -39,7 +39,6 @@ pub fn check_touch_up_invariants(source: &str, candidate: &str) -> MeaningInvari
             violations.insert(MeaningInvariantViolationKind::MoodChanged);
         }
         if is_midline_internal_gap(&source_tokens, index)
-            && !gap_enclosed_in_quotes(&source_quoted, index)
             && has_sentence_terminal(s_gap) != has_sentence_terminal(c_gap)
         {
             violations.insert(MeaningInvariantViolationKind::SentenceBoundaryChanged);
@@ -136,33 +135,31 @@ fn collect_gaps<'a>(text: &'a str, tokens: &[LexicalToken]) -> Vec<&'a str> {
     gaps
 }
 
-fn quoted_token_mask(gaps: &[&str], token_count: usize) -> Vec<bool> {
-    let mut mask = Vec::with_capacity(token_count);
+fn quoted_token_groups(gaps: &[&str], token_count: usize) -> Vec<Option<u32>> {
+    let mut groups = Vec::with_capacity(token_count);
     let mut in_ascii = false;
     let mut in_curly = false;
+    let mut group_id = 0_u32;
     for gap in gaps.iter().take(token_count) {
-        update_quote_state(gap, &mut in_ascii, &mut in_curly);
-        mask.push(in_ascii || in_curly);
+        update_quote_state(gap, &mut in_ascii, &mut in_curly, &mut group_id);
+        groups.push((in_ascii || in_curly).then_some(group_id));
     }
-    mask
+    groups
 }
 
-fn update_quote_state(gap: &str, in_ascii: &mut bool, in_curly: &mut bool) {
+fn update_quote_state(gap: &str, in_ascii: &mut bool, in_curly: &mut bool, group_id: &mut u32) {
     for ch in gap.chars() {
+        let was_quoted = *in_ascii || *in_curly;
         match ch {
             '"' => *in_ascii = !*in_ascii,
             '\u{201C}' => *in_curly = true,
             '\u{201D}' => *in_curly = false,
-            _ => {}
+            _ => continue,
+        }
+        if !was_quoted && (*in_ascii || *in_curly) {
+            *group_id = group_id.saturating_add(1);
         }
     }
-}
-
-fn gap_enclosed_in_quotes(quoted_mask: &[bool], gap_index: usize) -> bool {
-    gap_index > 0
-        && gap_index < quoted_mask.len()
-        && quoted_mask[gap_index - 1]
-        && quoted_mask[gap_index]
 }
 
 fn is_midline_internal_gap(tokens: &[LexicalToken], gap_index: usize) -> bool {

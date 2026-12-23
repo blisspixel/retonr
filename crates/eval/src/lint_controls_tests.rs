@@ -139,6 +139,26 @@ fn manifest_refuses_traversal_redistribution_and_word_count_mismatch() {
         verify_and_measure_lint_controls(&bad_words, dir.path()),
         Err(LintControlError::WordCountMismatch { .. })
     ));
+
+    let bad_bidi = json!({
+        "schema_version": 1,
+        "manifest_id": "bidi-test",
+        "redistribution": "none",
+        "entries": [{
+            "sample_id": "doc-\u{202E}bad",
+            "relative_path": "note.txt",
+            "register": "notes",
+            "language": "en",
+            "license": "cc0",
+            "raw_file_sha256": digest,
+            "measured_slice_sha256": digest,
+            "word_count": 3
+        }]
+    });
+    assert!(matches!(
+        parse_lint_control_manifest(&bad_bidi.to_string()),
+        Err(LintControlError::InvalidField("sample_id"))
+    ));
 }
 
 #[test]

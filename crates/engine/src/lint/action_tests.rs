@@ -135,4 +135,8 @@ fn numeric_en_dash_ranges_and_long_doc_transition_spacing_stay_clean() {
 
     let short_pileup = "Moreover, a. Furthermore, b. Additionally, c.";
     assert_eq!(lint_text(short_pileup).len(), 3);
+
+    let opener_that = "Research shows THAT the cache holds.";
+    let outcome_that = lint_fix_dry_run(opener_that, MAX_DRY_RUN_PASSES).expect("dry run");
+    assert_eq!(outcome_that.candidate, "The cache holds.");
 }

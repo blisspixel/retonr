@@ -232,11 +232,11 @@ if (Test-Path -LiteralPath $workflowDirectory) {
     }
     foreach ($workflowFile in $workflowFiles) {
         foreach ($line in [System.IO.File]::ReadAllLines($workflowFile.FullName)) {
-            $usesMatch = [regex]::Match($line, '^\s*uses:\s*(?<target>\S+)')
+            $usesMatch = [regex]::Match($line, '^\s*(?:-\s*)?uses:\s*(?<target>\S+)')
             if (-not $usesMatch.Success) {
                 continue
             }
-            $target = $usesMatch.Groups['target'].Value
+            $target = $usesMatch.Groups['target'].Value.Trim("'", '"')
             if ($target.StartsWith('./') -or $target.StartsWith('docker://')) {
                 continue
             }

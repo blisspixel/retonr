@@ -187,7 +187,7 @@ fn bounded_myers(source: &[LexicalToken], candidate: &[LexicalToken]) -> Option<
             }
             frontier[k_idx] = source_pos;
             step_snapshot.push(source_pos);
-            if source_pos >= source_len && cand_pos >= candidate_len {
+            if source_pos == source_len && cand_pos == candidate_len {
                 trace.push(step_snapshot);
                 return backtrack(&trace, source_len, candidate_len);
             }

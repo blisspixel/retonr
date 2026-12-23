@@ -83,12 +83,28 @@ without changing model or runtime qualification status:
   equality succeeds, `RewriteMode::Literal` enforces touch-up invariants rejecting
   six meaning-altering surface flips (`SentenceBoundaryChanged`, `MoodChanged`,
   `PolarityCommaChanged`, `RestrictiveCommaChanged`, `QuotationBoundaryChanged`, and
-  `IdentifierCasingChanged`) with `semantic_uncertain` while preserving legitimate
-  punctuation and sentence-capitalization repairs. `rewrite-eval --meaning-check`
-  exposes `literal_arm` over 12 curated Issue #194 cases, 14/14 legitimate touch-up
-  controls with zero false abstentions, and 300 seeded trials per flip class (300/300
-  rejected in each class, 0.99% exact one-sided 95% confidence upper bound,
-  `sufficient` status). The deterministic core suite (`core.json`) passes 74/74.
+  `IdentifierCasingChanged`) with `semantic_mismatch` (printing content-free
+  `meaning_invariant: <code>` lines in text reports, distinct from `semantic_uncertain`
+  for word-token changes) while preserving legitimate punctuation and sentence-capitalization
+  repairs. `rewrite-eval --meaning-check` exposes `literal_arm` over 12 curated Issue
+  #194 cases, 14/14 legitimate touch-up controls with zero false abstentions, and 300
+  seeded trials per flip class (300/300 rejected in each class, 0.99% exact one-sided
+  95% confidence upper bound, `sufficient` status). The deterministic core suite
+  (`core.json`) passes 74/74.
+- **Security, DoS, and fidelity hardening**: Eliminates quadratic and unbounded paths
+  in URL closer trimming (`trim_url_end`), ASCII letter run scanning in
+  `emit_bullet_tautology`, `strip_leading_that`, `FindingCollector::overlaps_rule`
+  (disjoint interval map), `RewriteEngine::assess_candidate` (capped at 16,384 ranking
+  findings), `repeated_conclusions` (incremental 4-word window index and cap stop),
+  `lint_fix_dry_run` (sweep-line overlap check and stale-span guard), and CLI/TUI
+  `presentation::push_wrapped`; fixes repeated hyphenated `non-refundable` polarity
+  counting, quote-group merge/split and inside-quote sentence-boundary checks in touch-up
+  invariants, strict Myers alignment termination, symlink TOCTOU in
+  `retonr model device-evidence` and `rewrite-eval --lint-controls` via retained
+  direct/directory bounded readers, bidi/control metadata rejection in `lint_controls`,
+  `CommandName::Lint` error envelopes and `-o -` stderr isolation in
+  `retonr lint --fix-dry-run`, and YAML list-item `- uses:` pin enforcement in
+  `scripts/check-repository.ps1`.
 - **Comparative lint matching, proposed actions, and `--fix-dry-run`**:
   `EditorialComparison::compute_for_texts` matches findings across source and
   candidate by 24-byte context windows and adjacent word tokens so resolved earlier
