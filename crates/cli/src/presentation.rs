@@ -117,11 +117,7 @@ pub(crate) fn wrap(text: &str, width: Option<usize>) -> String {
             Some(body) => (body, true),
             None => (line, false),
         };
-        if body.chars().count() > width {
-            push_wrapped(body, width, &mut wrapped);
-        } else {
-            wrapped.push_str(body);
-        }
+        push_wrapped(body, width, &mut wrapped);
         if newline {
             wrapped.push('\n');
         }
@@ -134,7 +130,7 @@ pub(crate) fn wrap(text: &str, width: Option<usize>) -> String {
 /// A width of 0 returns the line unchanged. The caller does not draw that width.
 #[must_use]
 pub(crate) fn wrap_line(line: &str, width: usize) -> Vec<String> {
-    if width == 0 || line.chars().count() <= width {
+    if width == 0 || split_index(line, width).is_none() {
         return vec![line.to_owned()];
     }
     let mut wrapped = String::new();
@@ -143,14 +139,9 @@ pub(crate) fn wrap_line(line: &str, width: usize) -> Vec<String> {
 }
 
 fn push_wrapped(line: &str, width: usize, out: &mut String) {
-    if line.chars().count() <= width {
-        out.push_str(line);
-        return;
-    }
     let mut rest = line;
     let mut first = true;
-    while rest.chars().count() > width {
-        let split_at = split_index(rest, width);
+    while let Some(split_at) = split_index(rest, width) {
         let (head, tail) = rest.split_at(split_at);
         let head = head.trim_end();
         if !first {
@@ -163,18 +154,18 @@ fn push_wrapped(line: &str, width: usize, out: &mut String) {
             return;
         }
     }
-    if !rest.is_empty() {
+    if !first {
         out.push('\n');
-        out.push_str(rest);
     }
+    out.push_str(rest);
 }
 
-fn split_index(line: &str, width: usize) -> usize {
+fn split_index(line: &str, width: usize) -> Option<usize> {
     let mut last_space = None;
     let mut seen_non_space = false;
     for (count, (index, character)) in line.char_indices().enumerate() {
         if count == width {
-            return last_space.unwrap_or(index);
+            return Some(last_space.unwrap_or(index));
         }
         if character == ' ' {
             if seen_non_space {
@@ -184,7 +175,7 @@ fn split_index(line: &str, width: usize) -> usize {
             seen_non_space = true;
         }
     }
-    line.len()
+    None
 }
 
 /// Paints the verdict word, receipt word, locations, and short digests.

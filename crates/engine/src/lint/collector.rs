@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use rewrite_types::{EditorialFinding, FindingSpan, TextPoint};
 
 use super::FindingLimitExceeded;
@@ -7,6 +9,7 @@ pub(super) struct FindingCollector {
     maximum: usize,
     exceeded: bool,
     lines: LineIndex,
+    rule_spans: BTreeMap<String, BTreeMap<usize, usize>>,
 }
 
 impl FindingCollector {
@@ -16,6 +19,7 @@ impl FindingCollector {
             maximum,
             exceeded: false,
             lines: LineIndex::new(text),
+            rule_spans: BTreeMap::new(),
         }
     }
 
@@ -41,6 +45,12 @@ impl FindingCollector {
         if self.findings.len() >= self.maximum {
             self.exceeded = true;
         } else {
+            if let Some(span) = finding.span {
+                let start = byte_offset(span.start);
+                let end = byte_offset(span.end);
+                let intervals = self.rule_spans.entry(finding.rule_id.clone()).or_default();
+                insert_disjoint_interval(intervals, start, end);
+            }
             self.findings.push(finding);
         }
     }
@@ -70,27 +80,44 @@ impl FindingCollector {
     }
 
     pub(super) fn overlaps_rule(&self, rule_id: &str, start: usize, end: usize) -> bool {
-        self.findings.iter().any(|finding| {
-            finding.rule_id == rule_id
-                && finding.span.is_some_and(|span| {
-                    let span_start = byte_offset(span.start);
-                    let span_end = byte_offset(span.end);
-                    start < span_end && end > span_start
-                })
-        })
+        if start >= end {
+            return false;
+        }
+        self.rule_spans
+            .get(rule_id)
+            .and_then(|intervals| intervals.range(..end).next_back())
+            .is_some_and(|(_, &span_end)| span_end > start)
     }
 
     pub(super) fn ranges_for(&self, rule_id: &str) -> Vec<(usize, usize)> {
-        self.findings
-            .iter()
-            .filter(|finding| finding.rule_id == rule_id)
-            .filter_map(|finding| {
-                finding
-                    .span
-                    .map(|span| (byte_offset(span.start), byte_offset(span.end)))
-            })
-            .collect()
+        self.rule_spans.get(rule_id).map_or_else(Vec::new, |map| {
+            map.iter().map(|(&start, &end)| (start, end)).collect()
+        })
     }
+}
+
+fn insert_disjoint_interval(
+    intervals: &mut BTreeMap<usize, usize>,
+    mut start: usize,
+    mut end: usize,
+) {
+    if start >= end {
+        return;
+    }
+    if let Some((&prev_start, &prev_end)) = intervals.range(..=start).next_back()
+        && prev_end > start
+    {
+        intervals.remove(&prev_start);
+        start = prev_start;
+        end = end.max(prev_end);
+    }
+    while let Some((&next_start, &next_end)) = intervals.range(start..).next()
+        && next_start < end
+    {
+        intervals.remove(&next_start);
+        end = end.max(next_end);
+    }
+    intervals.insert(start, end);
 }
 
 fn byte_offset(value: u32) -> usize {

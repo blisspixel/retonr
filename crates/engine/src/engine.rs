@@ -26,6 +26,7 @@ use support::{
 pub const MAX_GENERATED_CANDIDATES: usize = 16;
 /// Maximum generated candidate text size for one rewrite unit.
 pub const MAX_GENERATED_TEXT_BYTES: usize = 16 * 1024 * 1024;
+const MAX_EDITORIAL_RANKING_FINDINGS: usize = 16_384;
 /// Deterministic result produced before an adapter commits edits.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EngineOutcome {
@@ -350,8 +351,10 @@ impl<'a> RewriteEngine<'a> {
         }
 
         candidate.rank.edit_cost = surface_edit_cost(&unit.text, &restored);
-        candidate.rank.editorial_penalty =
-            u32::try_from(crate::lint::lint_text(&restored).len()).unwrap_or(u32::MAX);
+        candidate.rank.editorial_penalty = u32::try_from(
+            crate::lint::lint_text_capped(&restored, MAX_EDITORIAL_RANKING_FINDINGS).len(),
+        )
+        .unwrap_or(u32::MAX);
         EvaluatedCandidate {
             assessment: CandidateAssessment {
                 candidate_id: candidate.id.clone(),

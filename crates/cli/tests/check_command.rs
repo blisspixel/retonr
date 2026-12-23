@@ -961,4 +961,19 @@ fn check_rejects_meaning_flipping_punctuation_and_identifier_case_edits() {
             "{name}: {body}"
         );
     }
+
+    let mood_text = Command::cargo_bin("retonr")
+        .expect("compiled CLI")
+        .args(["--format", "text", "check"])
+        .arg(directory.path().join("mood_s.txt"))
+        .arg(directory.path().join("mood_c.txt"))
+        .output()
+        .expect("mood text");
+    assert!(mood_text.status.success());
+    let text_out = String::from_utf8(mood_text.stdout).expect("utf-8");
+    assert!(text_out.contains("reason: semantic_mismatch"), "{text_out}");
+    assert!(
+        text_out.contains("meaning_invariant: mood_changed"),
+        "{text_out}"
+    );
 }

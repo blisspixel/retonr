@@ -391,26 +391,6 @@ pub(crate) fn add_exact_matches(
     }
 }
 
-pub(crate) fn add_finding(
-    findings: &mut FindingCollector,
-    text: &str,
-    rule: RuleCatalog,
-    evidence: &str,
-    match_start: usize,
-    message: &str,
-) {
-    let occurrence = count_previous_occurrences(text, evidence, match_start);
-    push_finding(
-        findings,
-        text,
-        rule,
-        evidence,
-        match_start,
-        occurrence,
-        message,
-    );
-}
-
 pub(crate) fn push_finding(
     findings: &mut FindingCollector,
     text: &str,
@@ -433,18 +413,4 @@ pub(crate) fn push_finding(
         finding.span,
     ));
     findings.push(finding);
-}
-
-fn count_previous_occurrences(text: &str, evidence: &str, match_start: usize) -> u16 {
-    let mut count = 0_u16;
-    let mut offset = 0;
-    while let Some(pos) = text[offset..].find(evidence) {
-        let abs_pos = offset + pos;
-        if abs_pos >= match_start {
-            break;
-        }
-        count = count.saturating_add(1);
-        offset = abs_pos + evidence.len();
-    }
-    count
 }

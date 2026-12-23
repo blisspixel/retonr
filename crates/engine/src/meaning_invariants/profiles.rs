@@ -54,10 +54,50 @@ pub(super) fn negation_profile(text: &str) -> BTreeMap<&'static str, usize> {
             *counts.entry(key).or_insert(0) += 1;
         }
     }
-    if text.to_lowercase().contains("non-refundable") {
-        *counts.entry("nonrefundable").or_insert(0) += 1;
+    let nonrefundable_hyphenated = count_hyphenated_non_refundable(text);
+    if nonrefundable_hyphenated > 0 {
+        *counts.entry("nonrefundable").or_insert(0) += nonrefundable_hyphenated;
+        if let Some(refundable) = counts.get_mut("refundable") {
+            *refundable = refundable.saturating_sub(nonrefundable_hyphenated);
+            if *refundable == 0 {
+                counts.remove("refundable");
+            }
+        }
     }
     counts
+}
+
+fn count_hyphenated_non_refundable(text: &str) -> usize {
+    const NEEDLE: &[u8] = b"non-refundable";
+    let bytes = text.as_bytes();
+    if bytes.len() < NEEDLE.len() {
+        return 0;
+    }
+    let mut count = 0_usize;
+    let mut index = 0_usize;
+    while index + NEEDLE.len() <= bytes.len() {
+        if bytes[index..index + NEEDLE.len()].eq_ignore_ascii_case(NEEDLE) {
+            let before_ok = index == 0
+                || !text[..index]
+                    .chars()
+                    .next_back()
+                    .is_some_and(char::is_alphanumeric);
+            let after_idx = index + NEEDLE.len();
+            let after_ok = after_idx == text.len()
+                || !text[after_idx..]
+                    .chars()
+                    .next()
+                    .is_some_and(char::is_alphanumeric);
+            if before_ok && after_ok {
+                count += 1;
+                index = after_idx;
+                continue;
+            }
+        }
+        let step = text[index..].chars().next().map_or(1, char::len_utf8);
+        index += step;
+    }
+    count
 }
 
 pub(super) fn modality_profile(text: &str) -> BTreeMap<&'static str, usize> {

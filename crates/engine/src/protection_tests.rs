@@ -334,3 +334,11 @@ proptest! {
         prop_assert_eq!(plan.restore(&first).expect("issued sentinels"), source);
     }
 }
+
+#[test]
+fn trims_large_trailing_unmatched_url_closers_in_linear_time() {
+    let text = format!("See https://example.com/{}", ")".repeat(200_000));
+    let plan = ProtectionPlan::build(&text, &[]).expect("large closer run builds");
+    assert_eq!(plan.values().len(), 1);
+    assert_eq!(plan.values()[0].surface, "https://example.com/");
+}

@@ -86,7 +86,7 @@ pub(super) fn run(
         },
         &CancellationToken::new(),
     )
-    .map_err(|error| RunFailure::check_app(&error))?;
+    .map_err(|error| RunFailure::app(CommandName::Lint, &error))?;
 
     let accepted = check_result.record.status == RewriteStatus::Rewritten;
     let output_requested = output.is_some();
@@ -119,7 +119,7 @@ pub(super) fn run(
         actions: outcome.actions,
     };
 
-    let target = if wrote_output {
+    let target = if output_requested {
         destination_report_target(&destination)
     } else {
         ReportTarget::Data
@@ -190,11 +190,12 @@ fn render_text(
     }
     let _ = writeln!(
         text,
-        "passes: {}, applied: {}, skipped_overlap: {}, skipped_review: {}, reverted: {}, remaining_findings: {}",
+        "passes: {}, applied: {}, skipped_overlap: {}, skipped_review: {}, skipped_cap: {}, reverted: {}, remaining_findings: {}",
         report.passes,
         report.applied_count,
         report.skipped_overlap_count,
         report.skipped_review_count,
+        report.skipped_cap_count,
         report.reverted_count,
         report.remaining_findings_count
     );

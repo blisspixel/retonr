@@ -147,11 +147,11 @@ fn run_dry_run_pass(state: &mut DryRunState) -> Result<bool, FindingLimitExceede
         return Ok(false);
     }
     state.passes += 1;
-    automated.sort_by_key(|item| std::cmp::Reverse(item.start));
+    automated.sort_by_key(|item| (item.start, item.end));
     let overlaps = compute_overlap_mask(&automated);
     let mut pass_applied = 0_usize;
 
-    for (idx, item) in automated.into_iter().enumerate() {
+    for (idx, item) in automated.into_iter().enumerate().rev() {
         if overlaps[idx] {
             state.skipped_overlap_count += 1;
             state
@@ -161,9 +161,11 @@ fn run_dry_run_pass(state: &mut DryRunState) -> Result<bool, FindingLimitExceede
         }
         if state.verifications >= MAX_DRY_RUN_VERIFICATIONS {
             state.skipped_cap_count += 1;
-            state
-                .actions
-                .push(record(&item, DryRunActionStatus::SkippedVerificationCap));
+            if state.actions.len() < 1_024 {
+                state
+                    .actions
+                    .push(record(&item, DryRunActionStatus::SkippedVerificationCap));
+            }
             continue;
         }
         if verify_and_apply_candidate(state, &item)? {
@@ -178,6 +180,17 @@ fn verify_and_apply_candidate(
     state: &mut DryRunState,
     item: &AutomatedCandidate,
 ) -> Result<bool, FindingLimitExceeded> {
+    let still_present = state.working_findings.iter().any(|finding| {
+        finding.rule_id == item.finding.rule_id && finding.span == item.finding.span
+    });
+    if !still_present
+        || item.start > item.end
+        || item.end > state.working.len()
+        || !state.working.is_char_boundary(item.start)
+        || !state.working.is_char_boundary(item.end)
+    {
+        return Ok(false);
+    }
     state.verifications += 1;
 
     let mut trial = state.working.clone();
@@ -295,12 +308,16 @@ fn collect_automated(text: &str, findings: &[EditorialFinding]) -> Vec<Automated
 
 fn compute_overlap_mask(items: &[AutomatedCandidate]) -> Vec<bool> {
     let mut mask = vec![false; items.len()];
-    for i in 0..items.len() {
-        for j in (i + 1)..items.len() {
-            if items[i].start < items[j].end && items[j].start < items[i].end {
-                mask[i] = true;
-                mask[j] = true;
-            }
+    let mut max_end = 0_usize;
+    let mut max_idx = 0_usize;
+    for (idx, item) in items.iter().enumerate() {
+        if idx > 0 && item.start < max_end {
+            mask[idx] = true;
+            mask[max_idx] = true;
+        }
+        if item.end > max_end {
+            max_end = item.end;
+            max_idx = idx;
         }
     }
     mask

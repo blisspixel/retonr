@@ -196,7 +196,7 @@ fn propose_vague_attribution(text: &str, start: usize, end: usize, lower: &str) 
 
 fn strip_leading_that(rest: &str) -> Option<usize> {
     let bytes = rest.as_bytes();
-    if bytes.len() >= 5 && bytes[0] == b' ' && rest[1..].to_ascii_lowercase().starts_with("that") {
+    if bytes.len() >= 5 && bytes[0] == b' ' && bytes[1..5].eq_ignore_ascii_case(b"that") {
         let after = 5;
         let next = rest[after..].chars().next();
         if next.is_some_and(|ch| ch == ' ' || ch == '\t') {

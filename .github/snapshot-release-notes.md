@@ -33,6 +33,15 @@ Milestone 0.2 is still in progress, and no milestone has been released.
     digits, `transition_pileup` and `summary_pileup` normalize against 1,000-word
     density, and `rewrite-eval` adds offline SHA-256-verified `--lint-controls` and
     `--lint-writing-samples` firing-rate measurement with content-free JSON output.
+  - Hardens DoS, TOCTOU, and fidelity edge cases: linearizes URL closer trimming,
+    tautology scanning, `strip_leading_that`, `FindingCollector` overlap checks,
+    `repeated_conclusions`, `lint_fix_dry_run` overlap detection, and CLI/TUI line
+    wrapping; caps candidate ranking lint at 16,384 findings; fixes repeated
+    hyphenated `non-refundable` polarity counting and touch-up quote-merge/boundary
+    checks; enforces direct non-symlink retained reads in `model device-evidence` and
+    `lint-controls`; rejects bidi/control metadata in `lint-controls`; fixes
+    `retonr lint --fix-dry-run` error commands and `-o -` stream isolation; and
+    prints `meaning_invariant: <code>` lines on `semantic_mismatch` text reports.
 - Hardens the model-free CLI, engine, text adapter, and TUI:
   `retonr lint --list-rules` lists all 47 editorial lint rule families offline
   and `retonr links rules` lists all 22 reviewed link-cleanup rules and 4

@@ -304,32 +304,39 @@ fn emit_bullet_tautology(text: &str, quotes: &[Range<usize>], findings: &mut Fin
     let mut ordinals = ExactOrdinals::new();
     let mut index = 0;
     while index < text.len() && !findings.exceeded() {
-        if let Some(end) = bullet_tautology_at(text, index) {
-            let evidence = &text[index..end];
-            let occurrence = ordinals.note(evidence, index);
-            if accept(
-                text,
-                quotes,
-                findings,
-                RuleCatalog::BulletLabelTautology,
-                index,
-                end,
-            ) {
-                push_finding(
-                    findings,
+        let byte = text.as_bytes()[index];
+        if byte.is_ascii_alphabetic() {
+            if let Some(end) = bullet_tautology_at(text, index) {
+                let evidence = &text[index..end];
+                let occurrence = ordinals.note(evidence, index);
+                if accept(
                     text,
+                    quotes,
+                    findings,
                     RuleCatalog::BulletLabelTautology,
-                    evidence,
                     index,
-                    occurrence,
-                    "Label that restates itself",
-                );
-                if findings.exceeded() {
-                    return;
+                    end,
+                ) {
+                    push_finding(
+                        findings,
+                        text,
+                        RuleCatalog::BulletLabelTautology,
+                        evidence,
+                        index,
+                        occurrence,
+                        "Label that restates itself",
+                    );
+                    if findings.exceeded() {
+                        return;
+                    }
+                    index = end;
+                    continue;
                 }
-                index = end;
-                continue;
             }
+            while index < text.len() && text.as_bytes()[index].is_ascii_alphabetic() {
+                index += 1;
+            }
+            continue;
         }
         index += next_char_len(text, index);
     }
@@ -439,5 +446,11 @@ mod later_phrases {
         ] {
             assert_eq!(lint_text(text), [], "{text}");
         }
+    }
+
+    #[test]
+    fn long_ascii_letter_run_stays_linear_with_no_tautology_findings() {
+        let text = "a".repeat(200_000);
+        assert_eq!(lint_text(&text), []);
     }
 }

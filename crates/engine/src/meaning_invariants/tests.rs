@@ -288,6 +288,16 @@ fn touch_up_invariants_reject_all_six_punctuation_and_case_flips_while_keeping_l
             "Set the field UserId in the request.",
             MeaningInvariantViolationKind::IdentifierChanged,
         ),
+        (
+            "The note cited \"alpha\" \"beta\" separately.",
+            "The note cited \"alpha beta\" separately.",
+            MeaningInvariantViolationKind::QuotedSpanChanged,
+        ),
+        (
+            "He wrote, \"Wait. Stop.\"",
+            "He wrote, \"Wait, stop.\"",
+            MeaningInvariantViolationKind::SentenceBoundaryChanged,
+        ),
     ];
 
     for (source, candidate, expected_kind) in flips {
@@ -314,6 +324,13 @@ fn touch_up_invariants_reject_all_six_punctuation_and_case_flips_while_keeping_l
             "{candidate}"
         );
     }
+}
+
+#[test]
+fn touch_up_invariants_allow_legitimate_punctuation_and_case_fixes() {
+    use super::check_touch_up_invariants;
+    use crate::LiteralSemanticEvaluator;
+    use crate::engine_test_support::literal_options;
 
     let allowed = [
         ("Hello world", "Hello, world!"),
@@ -348,4 +365,18 @@ fn touch_up_invariants_reject_all_six_punctuation_and_case_flips_while_keeping_l
             .expect("literal check runs");
         assert_eq!(outcome.status, RewriteStatus::Rewritten, "{candidate}");
     }
+}
+
+#[test]
+fn detects_repeated_non_refundable_polarity_flip() {
+    let deposit_report = super::check_meaning_invariants(
+        "Deposit is non-refundable and fee is non-refundable.",
+        "Deposit is non-refundable and fee is refundable.",
+    );
+    assert!(!deposit_report.passed);
+    assert!(
+        deposit_report
+            .violations
+            .contains(&MeaningInvariantViolationKind::NegationChanged)
+    );
 }

@@ -254,27 +254,43 @@ fn add_match_span(spans: &mut Vec<MatchSpan>, span: MatchSpan) -> Result<(), Pro
 }
 
 fn trim_url_end(text: &str, start: usize, mut end: usize) -> usize {
+    let mut open = [0_usize; 3];
+    let mut close = [0_usize; 3];
+    for ch in text[start..end].chars() {
+        match ch {
+            '(' => open[0] += 1,
+            ')' => close[0] += 1,
+            '[' => open[1] += 1,
+            ']' => close[1] += 1,
+            '{' => open[2] += 1,
+            '}' => close[2] += 1,
+            _ => {}
+        }
+    }
     while end > start {
-        let span = &text[start..end];
-        let Some(last) = span.chars().next_back() else {
+        let Some(last) = text[start..end].chars().next_back() else {
             break;
         };
-        let trim = matches!(last, '.' | ',' | ';' | ':' | '!' | '?')
-            || (matches!(last, ')' | ']' | '}') && has_unmatched_closer(span, last));
+        let trim = match last {
+            '.' | ',' | ';' | ':' | '!' | '?' => true,
+            ')' if close[0] > open[0] => {
+                close[0] -= 1;
+                true
+            }
+            ']' if close[1] > open[1] => {
+                close[1] -= 1;
+                true
+            }
+            '}' if close[2] > open[2] => {
+                close[2] -= 1;
+                true
+            }
+            _ => false,
+        };
         if !trim {
             break;
         }
         end -= last.len_utf8();
     }
     end
-}
-
-fn has_unmatched_closer(span: &str, closer: char) -> bool {
-    let opener = match closer {
-        ')' => '(',
-        ']' => '[',
-        '}' => '{',
-        _ => return false,
-    };
-    span.matches(closer).count() > span.matches(opener).count()
 }

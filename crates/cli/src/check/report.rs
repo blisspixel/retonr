@@ -2,7 +2,8 @@ use std::io::{self, Write};
 
 use rewrite_app::StyleDistance;
 use rewrite_types::{
-    EditLevel, GateEvidenceDetails, ReasonCode, RewriteRecord, RewriteStatus, SpanChange,
+    EditLevel, GateEvidenceDetails, GateStatus, ReasonCode, RewriteRecord, RewriteStatus,
+    SpanChange,
 };
 
 use super::ReportTarget;
@@ -471,6 +472,14 @@ pub(crate) fn append_span_lines(text: &mut String, record: &RewriteRecord) {
                         .filter(|&extra| extra > 0)
                 {
                     let _ = writeln!(text, "... and {extra} more word changes");
+                }
+            }
+            if record.reason == Some(ReasonCode::SemanticMismatch)
+                && gate.gate_id == "meaning_invariants"
+                && !matches!(gate.status, GateStatus::Pass)
+            {
+                for evidence in &gate.evidence {
+                    let _ = writeln!(text, "meaning_invariant: {}", evidence.code);
                 }
             }
         }

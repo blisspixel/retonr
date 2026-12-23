@@ -1,9 +1,11 @@
 //! Offline SHA-256 hash-only lint control verification and firing-rate reporting.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::{self, File};
-use std::io::Read;
+use std::fs;
+use std::io;
 use std::path::{Component, Path, PathBuf};
+
+use rewrite_app::document_input::{read_direct_bounded, read_directory_bounded};
 
 use rewrite_engine::lint::lint_text_bounded;
 use serde::{Deserialize, Serialize};
@@ -182,30 +184,39 @@ pub fn verify_and_measure_lint_controls(
     controls_dir: &Path,
 ) -> Result<LintControlsReport, LintControlError> {
     verify_non_symlink_dir(controls_dir)?;
-    let manifest_bytes = read_non_symlink_file(
-        manifest_path,
-        MAX_LINT_CONTROL_MANIFEST_BYTES,
-        || LintControlError::ManifestTooLarge {
-            limit: MAX_LINT_CONTROL_MANIFEST_BYTES,
-        },
-        || LintControlError::SymlinkRefused(manifest_path.display().to_string()),
-    )?;
+    let manifest_bytes =
+        read_direct_non_symlink(manifest_path, MAX_LINT_CONTROL_MANIFEST_BYTES, || {
+            LintControlError::ManifestTooLarge {
+                limit: MAX_LINT_CONTROL_MANIFEST_BYTES,
+            }
+        })?;
     let manifest_text = String::from_utf8(manifest_bytes)
         .map_err(|_| LintControlError::InvalidField("manifest_utf8"))?;
     let manifest = parse_lint_control_manifest(&manifest_text)?;
 
     let mut measured = Vec::with_capacity(manifest.entries.len());
     for entry in &manifest.entries {
-        let resolved = resolve_contained_file(controls_dir, &entry.relative_path)?;
-        let raw_bytes = read_non_symlink_file(
-            &resolved,
+        let _resolved = resolve_contained_file(controls_dir, &entry.relative_path)?;
+        let raw_bytes = match read_directory_bounded(
+            controls_dir,
+            Path::new(&entry.relative_path),
             MAX_LINT_CONTROL_DOCUMENT_BYTES,
-            || LintControlError::FileTooLarge {
-                sample_id: entry.sample_id.clone(),
-                limit: MAX_LINT_CONTROL_DOCUMENT_BYTES,
-            },
-            || LintControlError::SymlinkRefused(entry.relative_path.clone()),
-        )?;
+        ) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+                return Err(LintControlError::FileTooLarge {
+                    sample_id: entry.sample_id.clone(),
+                    limit: MAX_LINT_CONTROL_DOCUMENT_BYTES,
+                });
+            }
+            Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
+                return Err(classify_invalid_input(
+                    &controls_dir.join(&entry.relative_path),
+                    &entry.relative_path,
+                ));
+            }
+            Err(error) => return Err(LintControlError::Io(error)),
+        };
         if sha256_hex(&raw_bytes) != entry.raw_file_sha256.to_ascii_lowercase() {
             return Err(LintControlError::DigestMismatch {
                 sample_id: entry.sample_id.clone(),
@@ -262,7 +273,7 @@ fn validate_manifest(manifest: &LintControlManifest) -> Result<(), LintControlEr
             manifest.schema_version,
         ));
     }
-    if manifest.manifest_id.trim().is_empty() {
+    if !valid_metadata_field(&manifest.manifest_id) {
         return Err(LintControlError::InvalidField("manifest_id"));
     }
     if manifest.redistribution != "none" {
@@ -275,15 +286,15 @@ fn validate_manifest(manifest: &LintControlManifest) -> Result<(), LintControlEr
     }
     let mut seen = BTreeSet::new();
     for entry in &manifest.entries {
-        if entry.sample_id.trim().is_empty() {
+        if !valid_metadata_field(&entry.sample_id) {
             return Err(LintControlError::InvalidField("sample_id"));
         }
         if !seen.insert(entry.sample_id.as_str()) {
             return Err(LintControlError::DuplicateSampleId(entry.sample_id.clone()));
         }
-        if entry.register.trim().is_empty()
-            || entry.language.trim().is_empty()
-            || entry.license.trim().is_empty()
+        if !valid_metadata_field(&entry.register)
+            || !valid_metadata_field(&entry.language)
+            || !valid_metadata_field(&entry.license)
             || entry.word_count == 0
             || !is_sha256_hex(&entry.raw_file_sha256)
             || !is_sha256_hex(&entry.measured_slice_sha256)
@@ -401,27 +412,45 @@ fn resolve_contained_file(root: &Path, relative_path: &str) -> Result<PathBuf, L
     Ok(current)
 }
 
-fn read_non_symlink_file(
+fn valid_metadata_field(value: &str) -> bool {
+    let trimmed = value.trim();
+    !trimmed.is_empty()
+        && trimmed.len() <= 256
+        && !trimmed.chars().any(|ch| {
+            ch.is_control()
+                || matches!(
+                    ch,
+                    '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{200E}' | '\u{200F}' | '\u{061C}'
+                )
+        })
+}
+
+fn read_direct_non_symlink(
     path: &Path,
     limit: usize,
     too_large: impl FnOnce() -> LintControlError,
-    symlink: impl FnOnce() -> LintControlError,
 ) -> Result<Vec<u8>, LintControlError> {
+    let display = path.display().to_string();
     let meta = fs::symlink_metadata(path)?;
     if meta.file_type().is_symlink() {
-        return Err(symlink());
+        return Err(LintControlError::SymlinkRefused(display));
     }
-    if !meta.is_file() {
-        return Err(LintControlError::UnsafePath(path.display().to_string()));
+    match read_direct_bounded(path, limit) {
+        Ok(bytes) => Ok(bytes),
+        Err(error) if error.kind() == io::ErrorKind::InvalidData => Err(too_large()),
+        Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
+            Err(classify_invalid_input(path, &display))
+        }
+        Err(error) => Err(LintControlError::Io(error)),
     }
-    let mut buf = Vec::with_capacity(64 * 1024);
-    let mut limited =
-        File::open(path)?.take(u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1));
-    limited.read_to_end(&mut buf)?;
-    if buf.len() > limit {
-        return Err(too_large());
+}
+
+fn classify_invalid_input(path: &Path, label: &str) -> LintControlError {
+    if fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink()) {
+        LintControlError::SymlinkRefused(label.to_owned())
+    } else {
+        LintControlError::UnsafePath(label.to_owned())
     }
-    Ok(buf)
 }
 
 fn count_words(text: &str) -> usize {

@@ -707,4 +707,31 @@ fn comparative_lint_reports_retained_locations_after_earlier_fix_and_fix_dry_run
         !word_out.exists(),
         "must not write output when check abstains"
     );
+
+    // `-o -` abstention writes report to stderr and leaves stdout empty.
+    let stdout_out = Command::cargo_bin("retonr")
+        .expect("compiled retonr binary")
+        .args(["--format", "text", "lint", "--fix-dry-run", "-o", "-"])
+        .arg(&word_source)
+        .output()
+        .expect("fix-dry-run to stdout");
+    assert!(stdout_out.status.success());
+    assert_eq!(stdout_out.stdout, b"");
+    let stderr = String::from_utf8(stdout_out.stderr).expect("utf-8 stderr");
+    assert!(stderr.contains("abstained   original kept unchanged"));
+
+    // Protection limit errors under `lint --fix-dry-run --format json` report `command: "lint"`.
+    let flood_source = directory.path().join("flood.txt");
+    fs::write(&flood_source, "1 ".repeat(4_097)).expect("write flood");
+    let flood_out = Command::cargo_bin("retonr")
+        .expect("compiled retonr binary")
+        .args(["--format", "json", "lint", "--fix-dry-run"])
+        .arg(&flood_source)
+        .output()
+        .expect("flood fix-dry-run");
+    assert!(!flood_out.status.success());
+    assert_eq!(flood_out.stdout, b"");
+    let flood_json: serde_json::Value =
+        serde_json::from_slice(&flood_out.stderr).expect("valid error JSON");
+    assert_eq!(flood_json["command"], "lint");
 }
