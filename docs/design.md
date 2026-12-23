@@ -29,6 +29,29 @@ flowchart TD
 The default workflow does not overwrite source files. In-place replacement is an
 explicit action with a recoverable backup policy.
 
+### Intended 1.0 control loop
+
+The target 1.0 control loop keeps deterministic fidelity and format validation in
+charge of acceptance:
+
+```mermaid
+flowchart LR
+    Input["Text or supported document"] --> Parse["Parse and protect"]
+    Evidence["Authorized writing evidence"] --> Profile["Versioned style profile"]
+    Rules["Declared preferences"] --> Profile
+    Parse --> Plan["Risk-aware rewrite plan"]
+    Profile --> Plan
+    Plan --> Generate["Qualified local generation"]
+    Generate --> Validate["Fidelity and format gates"]
+    Validate --> Decision{"Eligible candidate?"}
+    Decision -->|Yes| Output["Verified output and rewrite record"]
+    Decision -->|No| Original["Exact original or unchanged unit"]
+```
+
+Each pass aims for the smallest diff that removes the named defects. Style quality
+never compensates for a fidelity failure. Probabilistic semantic evidence cannot
+provide a formal preservation guarantee or override deterministic hard gates.
+
 ## Profile onboarding
 
 Onboarding is progressive. A user can begin with declared preferences and a small
@@ -102,8 +125,7 @@ The command families below are the planned 1.0 surface. They are not implemented
 until [the current-state document](current-state.md) records them. The current
 binary exposes `check`, `rewrite`, `inspect`, `lint`, and the offline model
 commands recorded in [Current state](current-state.md), including exact single-file
-`import` and exact folder `import-set`. How to run a checkout is in the
-[README](../readme.md).
+`import` and exact folder `import-set`. How to run a checkout is in [Current state](current-state.md#run-from-source).
 
 ### Command families
 

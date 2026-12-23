@@ -34,6 +34,86 @@ contains 74 cases. This does not admit a runtime or widen production approval.
 
 ## Implemented
 
+### Run from source
+
+The workspace pins Rust in [rust-toolchain.toml](../rust-toolchain.toml). From the
+repository root:
+
+```console
+cargo run --locked -p retonr-cli -- check fixtures/cli/source.txt fixtures/cli/candidate.txt
+cargo run --locked -p retonr-cli -- check original.txt - -o checked.txt
+cargo run --locked -p retonr-cli -- check original.txt candidate.txt --edit-level voice-pass --max-chars 280 --max-expansion-pct 8
+cargo run --locked -p retonr-cli -- check originals/ candidates/ --recursive --dry-run --fail-on-abstain
+cargo run --locked -p retonr-cli -- lint draft.txt --format text
+cargo run --locked -p retonr-cli -- lint draft.txt --candidate candidate.txt --fail-on-findings
+cargo run --locked -p retonr-cli -- lint draft.txt --fix-dry-run --format text
+cargo run --locked -p retonr-cli -- lint draft.txt --fix-dry-run -o cleaned.txt
+cargo run --locked -p retonr-cli -- lint drafts/ --recursive --fail-on-findings
+cargo run --locked -p retonr-cli -- tui draft.txt --candidate candidate.txt --protect Acme
+cargo run --locked -p retonr-cli -- tui draft.txt --plain --format json
+cargo run --locked -p retonr-cli -- tui drafts/ --candidate candidates/ --recursive
+cargo run --locked -p retonr-cli -- tui drafts/ --recursive --document notes/draft.txt --plain --format json
+cargo run --locked -p retonr-cli -- inspect fixtures/cli/source.txt
+cargo run --locked -p retonr-cli -- doctor
+cargo run --locked -p retonr-cli -- model --help
+cargo run --locked -p rewrite-eval -- crates/eval/fixtures/core.json
+cargo run --locked -p rewrite-eval -- --meaning-check
+cargo run --locked -p rewrite-eval -- --lint-corpus crates/eval/fixtures/editorial_slop_v1.json
+cargo run --locked -p rewrite-eval -- --lint-writing-samples crates/eval/fixtures/writing_samples/licensed_pre_ai_human_v1.json
+cargo run --locked -p rewrite-eval -- --lint-controls manifest.json --controls-dir controls/
+cargo run --locked -p rewrite-eval -- --lint draft.txt
+```
+
+### Model-free fidelity, lint, and offline evaluation advances
+
+The following deterministic, model-free improvements are implemented and verified
+without changing model or runtime qualification status:
+
+- **Multi-word-change alignment (`check`)**: When literal touch-up abstains with
+  `semantic_uncertain`, bounded Myers token alignment (`MAX_EDIT_DISTANCE = 512`,
+  `MAX_WORK_STEPS = 8_000_000`) locates all differing word spans (substitution,
+  missing, added, and strict identical-run `moved` tokens) rather than stopping at
+  the first mismatch. `GateEvidenceDetails::SpanFailures` records up to 32 span
+  failures along with `total_failures` and `alignment_truncated` for oversized edits.
+  Replay across all 59 reference revisions in the 5 checked-in `editorial_*.json`
+  corpora yields 2 punctuation/emoji-only rewrites, 17 `protected_value_changed`
+  abstentions, and 40 `semantic_uncertain` abstentions locating all 90 word changes
+  with zero truncations.
+- **Touch-up punctuation and identifier-case fidelity gate**: After literal token
+  equality succeeds, `RewriteMode::Literal` enforces touch-up invariants rejecting
+  six meaning-altering surface flips (`SentenceBoundaryChanged`, `MoodChanged`,
+  `PolarityCommaChanged`, `RestrictiveCommaChanged`, `QuotationBoundaryChanged`, and
+  `IdentifierCasingChanged`) with `semantic_uncertain` while preserving legitimate
+  punctuation and sentence-capitalization repairs. `rewrite-eval --meaning-check`
+  exposes `literal_arm` over 12 curated Issue #194 cases, 14/14 legitimate touch-up
+  controls with zero false abstentions, and 300 seeded trials per flip class (300/300
+  rejected in each class, 0.99% exact one-sided 95% confidence upper bound,
+  `sufficient` status). The deterministic core suite (`core.json`) passes 74/74.
+- **Comparative lint matching, proposed actions, and `--fix-dry-run`**:
+  `EditorialComparison::compute_for_texts` matches findings across source and
+  candidate by 24-byte context windows and adjacent word tokens so resolved earlier
+  occurrences preserve accurate locations for later retained findings. `EditorialFinding`
+  carries an optional `ProposedAction` across 16 deterministic rule families while
+  structurally ambiguous findings remain `review`-only. `lint_fix_dry_run` and
+  `retonr lint --fix-dry-run [-o PATH]` apply non-overlapping automated actions in
+  bounded passes (up to 10 passes), verify fidelity (newline events, protected
+  occurrences) and zero newly introduced findings after each edit, and write `-o PATH`
+  only when `retonr check` accepts the resulting candidate.
+- **Dash and pileup narrowing plus offline hash-only lint controls**:
+  `excessive_dash_density` skips unspaced numeric en-dash ranges between ASCII digits
+  (such as `1999-2003` written with U+2013), and `transition_pileup` /
+  `summary_pileup` normalize firing against 1,000-word density (`rate_met(count,
+  words, 3, 3)`) so sparse markers in long documents stay quiet. `rewrite-eval` adds
+  zero-network `--lint-controls <MANIFEST> --controls-dir <DIR>` (enforcing
+  `redistribution == "none"`, non-symlink traversal, SHA-256 verification on raw
+  file and slice bytes, exact word-count matching, and content-free JSON rate
+  reporting with exact one-sided 95% Poisson upper bounds and `"sufficient"` at
+  `>= 100,000` words and `>= 30` documents) and `--lint-writing-samples <LIBRARY>`.
+  Measuring `licensed_pre_ai_human_v1.json` reports 8 documents, 1,210 words, 0
+  findings across 47 catalog rules, `0.00` per 10,000 words, and a 95% upper bound
+  of `24.76` per 10,000 words (`insufficient_evidence` until an owner-authorized
+  held-out corpus is supplied locally).
+
 Schema 20 adds `generation_activation_decisions` and the single-slot
 `active_generation_bindings` table to `rewrite-model-store`, with atomic
 activate and deactivate transactions, cold read-only cross-table loading

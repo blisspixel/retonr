@@ -155,52 +155,13 @@ active under the roadmap's run-ahead policy. Milestone 0.1 remains open until it
 release closeout is tagged and published. INV-Q04 applies from the first completed
 0.2 closeout. The 1.0 include list lives in the
 [product 1.0 capability table](product.md#10-product-boundary). The
-[execution waves](#execution-waves) are the operating order. The numbered list
-below is the wave 10 evidence sequence and the milestones that follow it. The completed reversible
-[evidence closure and CLI batch](planning/0.2-evidence-and-cli-batch.md) closes
-three independent implementation gaps:
+[execution waves](#execution-waves) are the operating order, and details of
+completed 0.0, 0.1, and reversible 0.2 infrastructure batches are kept in
+[Development status](development-status.md) and [Current state](current-state.md).
 
-| Area | Implemented result | Why |
-| --- | --- | --- |
-| Qualification closure | Bind live candidate batch sets to exact durable target receipt sets | Persistence alone cannot establish the operation and repetition relationship |
-| Runtime evidence | Independently verify and retain the exact admission evidence tree | Runtime review needs a trustworthy byte closure before it can derive admission |
-| Plain-text CLI | Lint folders with bounded discovery and safe reports | Users can review document collections now, without waiting for model qualification |
-
-One qualified Linux generation path remains the milestone outcome. Profiles,
-additional formats, and desktop work follow its completion evidence.
-The current [durable evaluation and folder checks batch](planning/0.2-durable-evaluation-and-folder-checks.md)
-adds initial inert runtime evidence publication, deterministic settlement, and
-paired-folder candidate checks. The successor
-[judge settlement and runtime observations batch](planning/0.2-judge-settlement-and-runtime-observations.md)
-adds durable managed judge settlement, unreviewed runtime observation records,
-retained CLI reads, and public evidence composition in the synthetic native fixture.
-The fourth adds the experimental read-only terminal workbench and an inert all-pass
-review compiler over existing opaque controls. Fresh real-runtime evidence,
-independently reviewed semantic controls, and the final qualification closure remain
-next.
-The active [folder workbench and durable repeatability batch](planning/0.2-folder-workbench-and-repeatability.md)
-adds bounded folder navigation, shared headless review, successful-ledger
-persistence, Passed repetition settlement, and transactional complete repeatability
-manifest publication. Its follow-up adds shared retained-file intake and atomic
-resource-phase publication, with fixed-recipe bootstrap execution and exact
-compiler-library grants. An earlier exact frozen-source bootstrap pair executed
-both independent roots, published all four retained programs, and passed public
-establishment and live revalidation. A subsequent real-runtime attempt exposed a
-bootstrap preparation and startup deadline mismatch. The helper now separates
-the existing preparation and handshake phases without widening their committed
-limits. Fresh exact-source runtime comparison and cold readback remain required.
-See the exact revision and evidence scope in
-[current implementation state](current-state.md).
-
-Failed resource qualification can now close into an inert Rejected record with
-human review Skipped. This completes a negative terminal path; reviewed positive
-human evidence and the final live qualification authority remain unfinished.
-
-The shared desktop foundation now includes typed selection, metadata decisions,
-bounded catalogs, and latest-only asynchronous review. CLI inspection and folder
-discovery consume the shared policies. The next presentation step is a reversible
-native window and accessibility experiment, followed by actual platform evidence;
-these headless components do not close the native desktop checkpoint.
+One qualified Linux generation path (wave 10, items 1 through 5 below) remains the
+immediate milestone outcome. Profiles, additional formats, and desktop work follow
+its completion evidence.
 
 1. Retain fresh controlled-build evidence for the real Linux runtime candidate.
    The historical source build is not retained evidence. The helper now keeps the
@@ -285,54 +246,19 @@ defines the corpus partitions, score ordering, judge protocol, and report shape.
 
 ## 0.0: Product and engineering foundation
 
-### Outcome
-
-A reviewable Rust workspace and documented product contract exist before model or UI
-complexity is introduced.
-
-### Required evidence
-
-- Product definition, exclusions, architecture, threat model, evaluation policy,
-  quality standard, and decision-record process
-- Pinned Rust toolchain and explicit workspace dependency direction
-- Windows, macOS, and Linux continuous-integration skeleton
-- Repository policy checks for prohibited attribution, emojis, dash characters,
-  warnings, oversized modules, and broken local documentation links
-- Deferred public-release gates for name, licenses, packages, and model artifacts
-
-### Completion evidence
-
-- The thesis is fidelity-gated and does not promise universal semantic equivalence,
-  detector evasion, human authorship, or provider-record deletion.
-- Local-first behavior and provider-neutral boundaries are explicit.
-- Documentation and repository policy checks pass.
+Completed in source. Established the fidelity-gated thesis, pinned Rust toolchain,
+dependency boundaries, three-OS CI skeleton, and repository policy checks. See
+[Development status](development-status.md#completed-00-01-and-early-02-deliverables)
+and [Current state](current-state.md).
 
 ## 0.1: Evaluation and deterministic contracts
 
-### Outcome
-
-The complete rewrite transaction can be tested without a model, network, profile,
-or user interface.
-
-### Required evidence
-
-- Versioned types for documents, units, plans, candidates, gates, outcomes, errors,
-  and redacted rewrite records
-- Plain-text parsing and byte-preserving reassembly
-- Protected values, sentinels, exact literal checks, structure gates, semantic
-  assessment port, and lexicographic candidate selection
-- Document-atomic abstention that returns the exact original
-- Positive paraphrases, semantic hard negatives, properties, golden fixtures, fuzz
-  targets, and coverage reporting
-- Deterministic fake generation and evaluation backends with cancellation
-
-### Completion evidence
-
-- Every failure and abstention has a stable category and reason.
-- Deterministic regression suites contain no known critical failure.
-- Byte identity and process behavior pass on Windows, macOS, and Linux.
-- Overall implemented Rust line coverage is at least 80 percent and critical paths
-  meet their higher target.
+Technical evidence is complete in source; release closeout remains open until
+published. Covers versioned contracts, plain-text parsing, sentinel/protection
+gates, document-atomic abstention, synthetic evaluation suites, fuzz targets, and
+line coverage enforcement. See
+[Development status](development-status.md#completed-00-01-and-early-02-deliverables)
+and [Current state](current-state.md).
 
 ## 0.2: Grounded engine and excellent plain-text CLI
 

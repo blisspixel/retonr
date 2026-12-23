@@ -25,15 +25,18 @@ accessible native desktop on Linux, macOS, and Windows. The native application
 uses no webview or browser frontend. TUI and early desktop-shell work consume the
 same application operations rather than implementing another rewrite engine.
 
-Today the CLI can validate a caller-supplied candidate, run a model-free rewrite
-transaction, inspect a plain-text source, lint a document or a bounded folder,
-compare a document with a candidate, copy a document with tracking parameters
-removed only when asked, write an opt-in local check receipt, administer exact
-local artifacts offline, and run the checked-in evaluation suites. An experimental
-read-only terminal UI brings source inspection, editorial lint, and
-supplied-candidate checking into one view. It does not download, qualify,
-activate, or start a model. Qualified local generation, profiles, Markdown, DOCX,
-agents, and the desktop application are not implemented.
+Today the CLI can validate a caller-supplied candidate (including locating every
+differing word span and blocking six meaning-altering punctuation and case flips under
+touch-up), run a model-free rewrite transaction, inspect a plain-text source, lint a
+document or a bounded folder, compare a document with a candidate with adjacent-token
+occurrence attribution, run verified deterministic lint dry-run fixes, copy a document
+with tracking parameters removed only when asked, write an opt-in local check receipt,
+administer exact local artifacts offline, and run the checked-in evaluation suites
+including offline hash-only lint control measurement. An experimental read-only
+terminal UI brings source inspection, editorial lint, and supplied-candidate checking
+into one view. It does not download, qualify, activate, or start a model. Qualified
+local generation, profiles, Markdown, DOCX, agents, and the desktop application are
+not implemented.
 
 The shared headless document services now serve CLI and terminal review, including
 bounded catalogs, retained intake, metadata decisions, and cancellable asynchronous
@@ -355,8 +358,29 @@ compatibility evidence, packaging, and milestone closeout.
 
 The evaluation tool validates synthetic editorial-quality groups with named findings and
 clean controls, including a balanced 24-case current-slop group, with 100 percent
-precision and recall. Deterministic editorial linting is exposed via the `lint` command
+precision and recall, plus the pinned offline `--meaning-check` suite (including the
+literal touch-up arm over 12 curated cases, 14/14 legitimate controls, and 300 seeded
+clusters per flip class) and zero-network `--lint-controls` / `--lint-writing-samples`
+firing-rate verification. Deterministic editorial linting is exposed via the `lint` command
 and guides candidate ranking after hard fidelity gates. Layout constraint gates enforce
 character budgets, relative expansion ceilings, and line preservation. An optional
 change-share budget can abstain. `check` reports that share. A style-sample distance is
 report-only and is not an authorship verdict.
+
+### Completed 0.0, 0.1, and early 0.2 deliverables
+
+- **0.0 Foundation**: Product definition, exclusions, invariants, architecture,
+  threat model, evaluation policy, quality standard, decision-record process, pinned
+  Rust toolchain, three-OS CI skeleton, and repository policy checks.
+- **0.1 Deterministic core**: Versioned contracts (`rewrite-types`), plain-text
+  parsing and byte-preserving reassembly (`rewrite-text-adapter`), protection gates
+  and document-atomic abstention (`rewrite-engine`), synthetic 74-case deterministic
+  and 120-case editorial suites (`rewrite-eval`), property tests, fuzz targets, and
+  enforced 80 percent Rust line coverage.
+- **Early 0.2 infrastructure batches**: Qualification closure binding live candidate
+  batch sets to durable target receipt sets; retained runtime evidence assembly,
+  publication, and cold readback; durable evaluation, managed judge settlement, and
+  unreviewed runtime observations; experimental read-only terminal workbench with
+  bounded folder navigation; and shared desktop selection, metadata, and
+  cancellable review policies. Details remain in [Current state](current-state.md) and
+  the [planning index](planning/README.md).

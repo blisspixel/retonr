@@ -91,10 +91,15 @@ When `status` is `abstained`, `reason` explains which gate failed. The common
 ones are `protected_value_changed` (a number, URL, email, identifier, or declared
 term differs), `structure_changed` (paragraph or newline shape differs),
 `unsafe_text` (the candidate introduced a hard control or an invisible run the
-source did not already contain), and `semantic_uncertain` (the literal token
-sequence changed). Those four list the failed span as `line`, `column`, and kind.
-A wording change reports `word_changed` at the first differing token and does not
-echo that token. It also prints `semantic_note`: touch-up accepts punctuation and
+source did not already contain), and `semantic_uncertain` (the literal token sequence changed or a meaning-altering
+punctuation or case flip occurred). Those four list up to 32 located spans as
+`line`, `column`, and kind along with total counts. A wording change reports all
+differing `word_changed` spans (altered, missing, added, and moved runs, plus an
+overflow total or truncation notice on huge edits) without echoing source tokens,
+and enforces touch-up invariants that reject clause-boundary shifts, polarity-comma
+flips, mood flips, restrictive-comma flips, quotation-boundary shifts, and
+case-sensitive identifier casing changes while keeping legitimate punctuation and
+capitalization fixes. It also prints `semantic_note`: touch-up accepts punctuation and
 capitalization only, so removing or replacing a word, including a lint-flagged
 residue span, stays an abstention until a wider edit level is enforced. The report does not echo the protected text. A sign, fraction
 slash, or comparison operator is part of the protected quantity.
@@ -165,6 +170,11 @@ cleanup result schema is 1.
 The source repository's evaluation tool runs 74 deterministic fidelity and structure
 cases with exact status, reason, and output expectations. It separately validates 120
 synthetic editorial cases across five groups, for 194 development cases total. The
+offline `--meaning-check` suite tests both non-literal claim/invariant checks and the
+literal touch-up arm (12 curated pairs, 14 legitimate controls with zero false
+abstentions, and 300 seeded trials per flip kind). `--lint-controls <MANIFEST>
+--controls-dir <DIR>` and `--lint-writing-samples <LIBRARY>` measure SHA-256-verified
+offline lint firing rates per 10,000 words without emitting prose text. The
 hybrid scorecard executes two exact
 deterministic suite inputs before it accepts blinded, order-swapped structured judge
 observations. The serializable scorecard keeps those observations caller-declared and
@@ -181,14 +191,22 @@ You can inspect editorial patterns in one file or a folder without changing it:
 ```console
 retonr lint draft.txt
 retonr lint --list-rules
+retonr lint draft.txt --fix-dry-run --format text
+retonr lint draft.txt --fix-dry-run -o cleaned.txt
 retonr lint drafts/ --recursive --fail-on-findings
 retonr lint source.txt --candidate candidate.txt --fail-on-findings
 ```
 
 Text output names `line N col M` for each finding and escapes the matched phrase.
-JSON includes the family id and that phrase span. A clean result is not an
-authorship or detector result. Dashes, emoji, stacked tricolons, and contrastive
-formulas are density checks: a few in a long document stay quiet. A short
+JSON includes the family id, phrase span, and optional deterministic proposed action
+across 16 rule families while keeping ambiguous rules `review`-only. `--fix-dry-run`
+applies non-overlapping automated actions in bounded passes, verifies fidelity and
+no introduced findings after each edit, and writes `-o PATH` only when `retonr check`
+accepts the candidate. Comparative lint matches context across edits so earlier fixes
+preserve accurate retained positions. A clean result is not an authorship or detector
+result. Dashes, emoji, stacked tricolons, contrastive formulas, transition pileups,
+and summary pileups are density checks: unspaced numeric en-dash ranges between digits
+and sparse markers in long documents stay quiet. A short
 contrast such as `it's not a cache, it's` matches; `it is not 12, it is 14`
 stays quiet. `You're absolutely right` and `If you'd like, I can also` match;
 `You are right that` stays quiet. `In the ever-evolving landscape` and

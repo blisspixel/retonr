@@ -7,6 +7,32 @@ Milestone 0.2 is still in progress, and no milestone has been released.
 
 ## Changes in this snapshot
 
+- Extends model-free `retonr check` abstention reporting, touch-up fidelity, and
+  editorial lint without changing model or runtime qualification status:
+  - `retonr check` abstaining with `semantic_uncertain` now locates all differing
+    word changes (substitution, missing, added, and strict identical-run `moved`)
+    through bounded Myers token alignment, displaying up to 32 span failures with
+    exact overflow totals and truncation disclosure instead of stopping at the first
+    mismatch.
+  - `RewriteMode::Literal` (`touch-up`) enforces punctuation and identifier-case
+    fidelity invariants, rejecting clause-boundary moves, polarity-comma flips, mood
+    flips, restrictive-comma flips, quotation-boundary shifts, and case-sensitive
+    identifier casing changes while preserving legitimate punctuation and
+    capitalization fixes. `rewrite-eval --meaning-check` reports the `literal_arm`
+    results alongside non-literal checks.
+  - Comparative `retonr lint source.txt --candidate candidate.txt` matches
+    findings using 24-byte context windows and adjacent word tokens so removing an
+    earlier occurrence keeps accurate retained locations. `EditorialFinding` adds
+    optional deterministic `ProposedAction` proposals across 16 rule families while
+    keeping structurally ambiguous families `review`-only.
+  - `retonr lint --fix-dry-run [-o PATH]` applies non-overlapping automated actions
+    in bounded passes (max 10 passes), verifies newline/protected-value fidelity and
+    zero newly introduced findings after each edit, and writes `-o PATH` only when
+    `retonr check` accepts the resulting candidate.
+  - `excessive_dash_density` skips unspaced numeric en-dash ranges between ASCII
+    digits, `transition_pileup` and `summary_pileup` normalize against 1,000-word
+    density, and `rewrite-eval` adds offline SHA-256-verified `--lint-controls` and
+    `--lint-writing-samples` firing-rate measurement with content-free JSON output.
 - Hardens the model-free CLI, engine, text adapter, and TUI:
   `retonr lint --list-rules` lists all 47 editorial lint rule families offline
   and `retonr links rules` lists all 22 reviewed link-cleanup rules and 4
