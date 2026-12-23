@@ -5,6 +5,9 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+#[path = "lint/comparison.rs"]
+mod comparison;
+
 /// Half-open location of the matched phrase.
 ///
 /// `start` and `end` are byte offsets. `line` and `column` locate `start`.
@@ -21,6 +24,76 @@ pub struct FindingSpan {
     pub line: u32,
     /// One-based byte column of `start`.
     pub column: u32,
+}
+
+/// Closed set of editorial actions an automated proposer may attach to a finding.
+#[derive(Clone, Copy, Debug, Eq, JsonSchema, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProposedActionKind {
+    /// Keep the source span unchanged after review.
+    Retain,
+    /// Requires human judgment; no safe deterministic edit is proposed.
+    Review,
+    /// Replace the byte range with a deterministic replacement string.
+    Replace,
+    /// Combine adjacent spans.
+    Combine,
+    /// Split a span into smaller units.
+    Split,
+    /// Remove the matched phrase (with optional capitalization or separator splice).
+    Remove,
+}
+
+/// Deterministic edit proposal attached to an [`EditorialFinding`].
+#[derive(Clone, Debug, Eq, JsonSchema, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProposedAction {
+    /// Closed action category.
+    pub kind: ProposedActionKind,
+    /// Inclusive UTF-8 byte offset of the edit range for automated actions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<u32>,
+    /// Exclusive UTF-8 byte offset of the edit range for automated actions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<u32>,
+    /// Replacement UTF-8 text spliced at `start..end` for automated actions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replacement: Option<String>,
+}
+
+impl ProposedAction {
+    /// Marks a finding as review-only with no automated replacement.
+    #[must_use]
+    pub const fn review() -> Self {
+        Self {
+            kind: ProposedActionKind::Review,
+            start: None,
+            end: None,
+            replacement: None,
+        }
+    }
+
+    /// Creates a deterministic removal action splicing `start..end` to `replacement`.
+    #[must_use]
+    pub fn remove(start: u32, end: u32, replacement: impl Into<String>) -> Self {
+        Self {
+            kind: ProposedActionKind::Remove,
+            start: Some(start),
+            end: Some(end),
+            replacement: Some(replacement.into()),
+        }
+    }
+
+    /// Creates a deterministic replacement action splicing `start..end` to `replacement`.
+    #[must_use]
+    pub fn replace(start: u32, end: u32, replacement: impl Into<String>) -> Self {
+        Self {
+            kind: ProposedActionKind::Replace,
+            start: Some(start),
+            end: Some(end),
+            replacement: Some(replacement.into()),
+        }
+    }
 }
 
 /// Diagnostic finding identified by deterministic editorial rules.
@@ -42,6 +115,9 @@ pub struct EditorialFinding {
     /// Phrase location. Absent when a caller built the finding without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub span: Option<FindingSpan>,
+    /// Optional proposed action for this finding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<ProposedAction>,
 }
 
 impl EditorialFinding {
@@ -59,6 +135,7 @@ impl EditorialFinding {
             occurrence,
             message: message.into(),
             span: None,
+            action: None,
         }
     }
 }
@@ -110,6 +187,23 @@ impl EditorialComparison {
             introduced_findings: introduced,
             retained_findings: retained,
         }
+    }
+
+    /// Computes partitions while matching identical `(rule_id, evidence)` findings
+    /// by local text context so removing earlier occurrences keeps later locations exact.
+    #[must_use]
+    pub fn compute_for_texts(
+        source_text: &str,
+        candidate_text: &str,
+        source_findings: Vec<EditorialFinding>,
+        candidate_findings: Vec<EditorialFinding>,
+    ) -> Self {
+        comparison::compute_for_texts(
+            source_text,
+            candidate_text,
+            source_findings,
+            candidate_findings,
+        )
     }
 
     /// Returns whether the candidate introduced any new editorial defects.
@@ -248,5 +342,49 @@ mod tests {
         assert_eq!(comparison.resolved_findings, vec![first, saturated]);
         assert_eq!(comparison.introduced_findings, []);
         assert!(comparison.is_strict_improvement());
+    }
+
+    #[test]
+    fn compute_for_texts_locates_retained_and_resolved_when_earlier_instance_removed() {
+        let source = "First!!! Second!!! Third!!!";
+        let candidate = "First. Second!!! Third!!!";
+        let make = |text: &str| -> Vec<EditorialFinding> {
+            text.match_indices("!!!")
+                .enumerate()
+                .map(|(occ, (at, _))| {
+                    let mut f = EditorialFinding::new(
+                        "excessive_exclamation",
+                        "!!!",
+                        u16::try_from(occ).unwrap_or(u16::MAX),
+                        "Excessive exclamation punctuation",
+                    );
+                    f.span = Some(FindingSpan {
+                        start: u32::try_from(at).unwrap_or(u32::MAX),
+                        end: u32::try_from(at + 3).unwrap_or(u32::MAX),
+                        line: 1,
+                        column: u32::try_from(at + 1).unwrap_or(u32::MAX),
+                    });
+                    f
+                })
+                .collect()
+        };
+        let comparison = EditorialComparison::compute_for_texts(
+            source,
+            candidate,
+            make(source),
+            make(candidate),
+        );
+        assert_eq!(comparison.resolved_findings.len(), 1);
+        assert_eq!(comparison.resolved_findings[0].span.expect("span").start, 5);
+        assert_eq!(comparison.retained_findings.len(), 2);
+        assert_eq!(
+            comparison.retained_findings[0].span.expect("span").start,
+            15
+        );
+        assert_eq!(
+            comparison.retained_findings[1].span.expect("span").start,
+            24
+        );
+        assert_eq!(comparison.introduced_findings, []);
     }
 }

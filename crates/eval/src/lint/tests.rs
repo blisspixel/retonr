@@ -244,3 +244,64 @@ fn replay_literal_abstention(
     }
     ReplayResult::SemanticAbstained(case_failures.len())
 }
+
+#[test]
+fn lint_fix_dry_run_over_120_editorial_cases_is_deterministic_and_preserves_fidelity() {
+    let corpora = [
+        "editorial_quality_v1.json",
+        "editorial_slop_v1.json",
+        "editorial_prose_v1.json",
+        "editorial_model_impressions_v1.json",
+        "editorial_assistant_residue_v1.json",
+    ];
+    let mut total_cases = 0_usize;
+    let mut applied_total = 0_usize;
+    let mut reverted_total = 0_usize;
+    let mut exact_ref_matches = 0_usize;
+
+    for name in corpora {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("fixtures")
+            .join(name);
+        let content = std::fs::read_to_string(&path).expect("read corpus");
+        let corpus = parse_editorial_corpus(&content).expect("parse corpus");
+        for case in &corpus.cases {
+            total_cases += 1;
+            let first = rewrite_engine::lint::lint_fix_dry_run(
+                &case.source,
+                rewrite_engine::lint::MAX_DRY_RUN_PASSES,
+            )
+            .expect("first dry run");
+            let second = rewrite_engine::lint::lint_fix_dry_run(
+                &case.source,
+                rewrite_engine::lint::MAX_DRY_RUN_PASSES,
+            )
+            .expect("second dry run");
+            assert_eq!(first, second, "non-deterministic dry run on {}", case.id);
+            applied_total += first.applied_count;
+            reverted_total += first.reverted_count;
+            if let Some(reference) = case.reference_revision.as_deref()
+                && normalize_words(&first.candidate) == normalize_words(reference)
+            {
+                exact_ref_matches += 1;
+            }
+        }
+    }
+    assert_eq!(total_cases, 120);
+    assert!(applied_total >= 15, "applied_total={applied_total}");
+    assert_eq!(reverted_total, 0, "reverted_total={reverted_total}");
+    assert!(
+        exact_ref_matches >= 7,
+        "expected >= 7 reference word matches, got {exact_ref_matches}"
+    );
+}
+
+fn normalize_words(text: &str) -> Vec<String> {
+    text.split_whitespace()
+        .map(|w| {
+            w.trim_matches(|c: char| !c.is_alphanumeric())
+                .to_lowercase()
+        })
+        .filter(|w| !w.is_empty())
+        .collect()
+}

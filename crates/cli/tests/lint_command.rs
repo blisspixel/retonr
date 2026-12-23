@@ -632,3 +632,79 @@ fn lint_list_rules_bom_and_retained_comparative_regressions() {
         .stdout(predicate::str::contains("retained:"))
         .stdout(predicate::str::contains("conversational_residue"));
 }
+
+#[test]
+fn comparative_lint_reports_retained_locations_after_earlier_fix_and_fix_dry_run_respects_check() {
+    let directory = tempdir().expect("tempdir");
+    let source = directory.path().join("multi_exclaim_source.txt");
+    let candidate = directory.path().join("multi_exclaim_candidate.txt");
+    fs::write(&source, "First!!! Second!!! Third!!!").expect("write source");
+    fs::write(&candidate, "First. Second!!! Third!!!").expect("write candidate");
+
+    let text = Command::cargo_bin("retonr")
+        .expect("compiled retonr binary")
+        .args(["--format", "text", "lint"])
+        .arg(&source)
+        .arg("--candidate")
+        .arg(&candidate)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let stdout = String::from_utf8(text).expect("utf-8");
+    assert!(stdout.contains("comparison: 1 resolved, 0 introduced, 2 retained"));
+    assert!(stdout.contains("line 1 col 16  excessive_exclamation"));
+    assert!(stdout.contains("line 1 col 25  excessive_exclamation"));
+    assert!(!stdout.contains("line 1 col 6"));
+
+    // Punctuation-only fix passes `check` at touch-up and writes --output.
+    let punct_source = directory.path().join("punct.txt");
+    let punct_out = directory.path().join("punct_out.txt");
+    fs::write(&punct_source, "Watch out!!!").expect("write punct source");
+    let punct_json = Command::cargo_bin("retonr")
+        .expect("compiled retonr binary")
+        .args(["--format", "json", "lint", "--fix-dry-run", "-o"])
+        .arg(&punct_out)
+        .arg(&punct_source)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let punct_val: serde_json::Value = serde_json::from_slice(&punct_json).expect("json");
+    assert_eq!(punct_val["result"]["check_status"], "rewritten");
+    assert_eq!(punct_val["result"]["wrote_output"], true);
+    assert_eq!(punct_val["result"]["applied_count"], 1);
+    assert_eq!(
+        fs::read_to_string(&punct_out).expect("read out"),
+        "Watch out!"
+    );
+    assert_eq!(
+        fs::read_to_string(&punct_source).expect("source intact"),
+        "Watch out!!!"
+    );
+
+    // Word-removing fix abstains under touch-up `check` and refuses to write --output.
+    let word_source = directory.path().join("word.txt");
+    let word_out = directory.path().join("word_out.txt");
+    fs::write(&word_source, "Certainly! The build passed.").expect("write word source");
+    Command::cargo_bin("retonr")
+        .expect("compiled retonr binary")
+        .args(["--format", "text", "lint", "--fix-dry-run", "-o"])
+        .arg(&word_out)
+        .arg(&word_source)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "abstained   original kept unchanged",
+        ))
+        .stdout(predicate::str::contains("reason: semantic_uncertain"))
+        .stdout(predicate::str::contains(
+            "line 1 col 1  conversational_residue  remove  applied",
+        ));
+    assert!(
+        !word_out.exists(),
+        "must not write output when check abstains"
+    );
+}

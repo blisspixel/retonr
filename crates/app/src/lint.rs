@@ -1,6 +1,9 @@
 //! Application service for deterministic editorial quality and anti-slop inspection.
 
 use rewrite_engine::lint;
+pub use rewrite_engine::lint::{
+    DryRunActionRecord, DryRunActionStatus, LintFixDryRunOutcome, MAX_DRY_RUN_PASSES,
+};
 use rewrite_types::{EditorialComparison, EditorialFinding};
 
 /// One editorial lint rule entry exposed for offline self-discovery.
@@ -54,10 +57,25 @@ impl EditorialLintService {
         let source_findings = lint::lint_text_bounded(source, maximum)?;
         let candidate_findings =
             lint::lint_text_bounded(candidate, maximum.saturating_sub(source_findings.len()))?;
-        Ok(EditorialComparison::compute(
+        Ok(EditorialComparison::compute_for_texts(
+            source,
+            candidate,
             source_findings,
             candidate_findings,
         ))
+    }
+
+    /// Runs deterministic proposed lint actions with per-action fidelity and re-lint verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`lint::FindingLimitExceeded`] when the document exceeds the bounded
+    /// finding ceiling.
+    pub fn fix_dry_run(
+        source: &str,
+        max_passes: usize,
+    ) -> Result<LintFixDryRunOutcome, lint::FindingLimitExceeded> {
+        lint::lint_fix_dry_run(source, max_passes)
     }
     /// Lints plain text against the deterministic editorial rule catalog.
     #[must_use]

@@ -2,10 +2,14 @@
 
 use rewrite_types::{EditorialComparison, EditorialFinding};
 
+#[cfg(test)]
+mod action_tests;
+mod actions;
 mod collector;
 mod conclusion;
 mod density;
 mod descriptions;
+mod dry_run;
 #[cfg(test)]
 mod held_out;
 mod impression;
@@ -19,6 +23,10 @@ mod style_rules;
 #[cfg(test)]
 mod tests;
 
+pub use dry_run::{
+    DryRunActionRecord, DryRunActionStatus, LintFixDryRunOutcome, MAX_DRY_RUN_PASSES,
+    lint_fix_dry_run,
+};
 pub use rules::{RuleCatalog, apply_all_rules};
 
 /// Complete findings cannot be represented within the requested ceiling.
@@ -63,5 +71,5 @@ pub fn lint_text_excluding(text: &str, excluded: RuleCatalog) -> Vec<EditorialFi
 pub fn compare_editorial_findings(source: &str, candidate: &str) -> EditorialComparison {
     let source_findings = lint_text(source);
     let candidate_findings = lint_text(candidate);
-    EditorialComparison::compute(source_findings, candidate_findings)
+    EditorialComparison::compute_for_texts(source, candidate, source_findings, candidate_findings)
 }

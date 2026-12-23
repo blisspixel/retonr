@@ -272,7 +272,7 @@ mod tests {
         std::fs::write(root.path().join("b.txt"), &text).expect("second");
         let request = LintRequest {
             source: Some(root.path().to_path_buf()),
-            list_rules: false,
+            action: super::super::LintAction::Inspect,
             recursive: true,
             candidate: None,
             fail_on_findings: false,
@@ -321,7 +321,7 @@ mod tests {
         cancellation.cancel();
         let request = LintRequest {
             source: Some(root.path().to_path_buf()),
-            list_rules: false,
+            action: super::super::LintAction::Inspect,
             recursive: true,
             candidate: None,
             fail_on_findings: false,

@@ -117,6 +117,12 @@ fn spanned(
     let mut finding =
         rewrite_types::EditorialFinding::new(rule.id(), evidence, occurrence, message);
     finding.span = findings.locate(text, start, start.saturating_add(evidence.len()));
+    finding.action = Some(super::actions::propose_action(
+        text,
+        rule.id(),
+        evidence,
+        finding.span,
+    ));
     finding
 }
 

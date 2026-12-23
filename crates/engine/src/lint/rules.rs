@@ -426,6 +426,12 @@ pub(crate) fn push_finding(
         match_start,
         match_start.saturating_add(evidence.len()),
     );
+    finding.action = Some(super::actions::propose_action(
+        text,
+        rule.id(),
+        evidence,
+        finding.span,
+    ));
     findings.push(finding);
 }
 
