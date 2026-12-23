@@ -903,3 +903,62 @@ fn text_is_the_default_and_no_color_wins_over_always() {
     assert!(!plain_text.contains('\u{1b}'));
     assert!(plain_text.contains("accepted"));
 }
+
+#[test]
+fn check_rejects_meaning_flipping_punctuation_and_identifier_case_edits() {
+    let directory = tempdir().expect("temporary directory");
+    let flips = [
+        (
+            "clause",
+            "The vendor will refund the fee if the order is late. Shipping is free.\n",
+            "The vendor will refund the fee. If the order is late, shipping is free.\n",
+        ),
+        (
+            "polarity",
+            "No problems were found in the audit.\n",
+            "No, problems were found in the audit.\n",
+        ),
+        (
+            "mood",
+            "The migration finished.\n",
+            "The migration finished?\n",
+        ),
+        (
+            "restrictive",
+            "Refunds go to customers who paid by card.\n",
+            "Refunds go to customers, who paid by card.\n",
+        ),
+        (
+            "attribution",
+            "The auditor wrote that \"the backups are untested and the restore failed.\"\n",
+            "The auditor wrote that \"the backups are untested\" and the restore failed.\n",
+        ),
+        (
+            "ident_case",
+            "Set the field userId in the request.\n",
+            "Set the field UserId in the request.\n",
+        ),
+    ];
+
+    for (name, source_body, candidate_body) in flips {
+        let source = directory.path().join(format!("{name}_s.txt"));
+        let candidate = directory.path().join(format!("{name}_c.txt"));
+        fs::write(&source, source_body).expect("write source");
+        fs::write(&candidate, candidate_body).expect("write candidate");
+
+        let out = Command::cargo_bin("retonr")
+            .expect("compiled CLI")
+            .args(["--format", "json", "check"])
+            .arg(&source)
+            .arg(&candidate)
+            .output()
+            .expect("run check");
+        assert!(out.status.success(), "{name}");
+        let body = String::from_utf8(out.stdout).expect("utf-8");
+        assert!(body.contains("\"status\": \"abstained\""), "{name}: {body}");
+        assert!(
+            body.contains("\"reason\": \"semantic_mismatch\""),
+            "{name}: {body}"
+        );
+    }
+}

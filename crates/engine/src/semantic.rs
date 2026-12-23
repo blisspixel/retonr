@@ -96,6 +96,7 @@ pub(crate) fn first_literal_token_change(
 pub(super) struct LexicalToken {
     pub(super) text: String,
     pub(super) at: usize,
+    pub(super) end: usize,
 }
 
 fn lexical_tokens(text: &str) -> Vec<String> {
@@ -131,6 +132,7 @@ pub(super) fn lexical_token_spans(text: &str) -> Vec<LexicalToken> {
             tokens.push(LexicalToken {
                 text: core::mem::take(&mut current),
                 at: current_at,
+                end: index,
             });
         }
         if character == '\r' || character == '\n' {
@@ -142,6 +144,7 @@ pub(super) fn lexical_token_spans(text: &str) -> Vec<LexicalToken> {
             tokens.push(LexicalToken {
                 text: "\n".to_owned(),
                 at: newline_at,
+                end: index,
             });
             continue;
         }
@@ -151,6 +154,7 @@ pub(super) fn lexical_token_spans(text: &str) -> Vec<LexicalToken> {
         tokens.push(LexicalToken {
             text: current,
             at: current_at,
+            end: text.len(),
         });
     }
     tokens

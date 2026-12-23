@@ -250,3 +250,102 @@ fn claim_comparison_semantic_evaluator_passes_aligned_and_rejects_conflicts() {
     assert_eq!(outcome.status, RewriteStatus::Rewritten);
     assert_eq!(outcome.edits[0].replacement, valid);
 }
+
+#[test]
+fn touch_up_invariants_reject_all_six_punctuation_and_case_flips_while_keeping_legitimate_fixes() {
+    use super::check_touch_up_invariants;
+    use crate::LiteralSemanticEvaluator;
+    use crate::engine_test_support::literal_options;
+
+    let flips = [
+        (
+            "The vendor will refund the fee if the order is late. Shipping is free.",
+            "The vendor will refund the fee. If the order is late, shipping is free.",
+            MeaningInvariantViolationKind::SentenceBoundaryChanged,
+        ),
+        (
+            "No problems were found in the audit.",
+            "No, problems were found in the audit.",
+            MeaningInvariantViolationKind::PolarityCommaChanged,
+        ),
+        (
+            "The migration finished.",
+            "The migration finished?",
+            MeaningInvariantViolationKind::MoodChanged,
+        ),
+        (
+            "Refunds go to customers who paid by card.",
+            "Refunds go to customers, who paid by card.",
+            MeaningInvariantViolationKind::RestrictiveCommaChanged,
+        ),
+        (
+            "The auditor wrote that \"the backups are untested and the restore failed.\"",
+            "The auditor wrote that \"the backups are untested\" and the restore failed.",
+            MeaningInvariantViolationKind::QuotedSpanChanged,
+        ),
+        (
+            "Set the field userId in the request.",
+            "Set the field UserId in the request.",
+            MeaningInvariantViolationKind::IdentifierChanged,
+        ),
+    ];
+
+    for (source, candidate, expected_kind) in flips {
+        let report = check_touch_up_invariants(source, candidate);
+        assert!(!report.passed, "expected rejection for {candidate}");
+        assert!(
+            report.violations.contains(&expected_kind),
+            "expected {expected_kind:?} for {candidate}, got {:?}",
+            report.violations
+        );
+        let generator = ProvidedCandidateGenerator::new(vec![candidate.to_owned()]);
+        let engine = RewriteEngine::new(&generator, &LiteralSemanticEvaluator, &PassStructure);
+        let outcome = engine
+            .run(
+                &document(source),
+                &literal_options(),
+                &CancellationToken::new(),
+            )
+            .expect("literal check runs");
+        assert_eq!(outcome.status, RewriteStatus::Abstained, "{candidate}");
+        assert_eq!(
+            outcome.reason,
+            Some(ReasonCode::SemanticMismatch),
+            "{candidate}"
+        );
+    }
+
+    let allowed = [
+        ("Hello world", "Hello, world!"),
+        ("Watch out!!!", "Watch out!"),
+        ("Is this ready???", "Is this ready?"),
+        ("the patch landed.", "The patch landed."),
+        ("deploy to paris today.", "Deploy to Paris today."),
+        (
+            "She wrote \"ready\" now.",
+            "She wrote \u{201C}ready\u{201D} now.",
+        ),
+        (
+            "First line\r\nSecond line\r\n",
+            "First line.\r\nSecond line.\r\n",
+        ),
+    ];
+    for (source, candidate) in allowed {
+        let report = check_touch_up_invariants(source, candidate);
+        assert!(
+            report.passed,
+            "false positive for {candidate}: {:?}",
+            report.violations
+        );
+        let generator = ProvidedCandidateGenerator::new(vec![candidate.to_owned()]);
+        let engine = RewriteEngine::new(&generator, &LiteralSemanticEvaluator, &PassStructure);
+        let outcome = engine
+            .run(
+                &document(source),
+                &literal_options(),
+                &CancellationToken::new(),
+            )
+            .expect("literal check runs");
+        assert_eq!(outcome.status, RewriteStatus::Rewritten, "{candidate}");
+    }
+}

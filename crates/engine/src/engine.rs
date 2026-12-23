@@ -343,41 +343,10 @@ impl<'a> RewriteEngine<'a> {
             );
         }
 
-        if let Some((layout_gate, layout_reason)) =
-            validate_layout_constraints(unit, &restored, options)
+        if let Some(reason) =
+            self.assess_budgets_and_semantics(unit, &restored, options, &mut gates)
         {
-            let layout_passed = layout_gate.status == GateStatus::Pass;
-            gates.push(layout_gate);
-            if !layout_passed {
-                return ineligible(candidate, unit.id.clone(), restored, gates, layout_reason);
-            }
-        }
-
-        if let Some((change_gate, change_reason)) = validate_change_budget(unit, &restored, options)
-        {
-            let change_passed = change_gate.status == GateStatus::Pass;
-            gates.push(change_gate);
-            if !change_passed {
-                return ineligible(candidate, unit.id.clone(), restored, gates, change_reason);
-            }
-        }
-
-        if options.mode != RewriteMode::Literal {
-            let (meaning_gate, meaning_passed, meaning_reason) =
-                crate::meaning_invariants::evaluate_meaning_invariants_gate(&unit.text, &restored);
-            gates.push(meaning_gate);
-            if !meaning_passed {
-                self.attach_claim_shadow(&unit.id, &unit.text, &restored, &mut gates);
-                return ineligible(candidate, unit.id.clone(), restored, gates, meaning_reason);
-            }
-        }
-
-        let (semantic_gate, semantic_passed, semantic_reason) =
-            self.semantic_gate(&unit.id, &unit.text, &restored, options);
-        gates.push(semantic_gate);
-        self.attach_claim_shadow(&unit.id, &unit.text, &restored, &mut gates);
-        if !semantic_passed {
-            return ineligible(candidate, unit.id.clone(), restored, gates, semantic_reason);
+            return ineligible(candidate, unit.id.clone(), restored, gates, reason);
         }
 
         candidate.rank.edit_cost = surface_edit_cost(&unit.text, &restored);
@@ -396,6 +365,62 @@ impl<'a> RewriteEngine<'a> {
             },
             reason: None,
         }
+    }
+
+    fn assess_budgets_and_semantics(
+        &self,
+        unit: &RewriteUnit,
+        restored: &str,
+        options: &RewriteOptions,
+        gates: &mut Vec<GateResult>,
+    ) -> Option<ReasonCode> {
+        if let Some((layout_gate, layout_reason)) =
+            validate_layout_constraints(unit, restored, options)
+        {
+            let layout_passed = layout_gate.status == GateStatus::Pass;
+            gates.push(layout_gate);
+            if !layout_passed {
+                return Some(layout_reason);
+            }
+        }
+
+        if let Some((change_gate, change_reason)) = validate_change_budget(unit, restored, options)
+        {
+            let change_passed = change_gate.status == GateStatus::Pass;
+            gates.push(change_gate);
+            if !change_passed {
+                return Some(change_reason);
+            }
+        }
+
+        if options.mode != RewriteMode::Literal {
+            let (meaning_gate, meaning_passed, meaning_reason) =
+                crate::meaning_invariants::evaluate_meaning_invariants_gate(&unit.text, restored);
+            gates.push(meaning_gate);
+            if !meaning_passed {
+                self.attach_claim_shadow(&unit.id, &unit.text, restored, gates);
+                return Some(meaning_reason);
+            }
+        }
+
+        let (semantic_gate, semantic_passed, semantic_reason) =
+            self.semantic_gate(&unit.id, &unit.text, restored, options);
+        gates.push(semantic_gate);
+        self.attach_claim_shadow(&unit.id, &unit.text, restored, gates);
+        if !semantic_passed {
+            return Some(semantic_reason);
+        }
+
+        if options.mode == RewriteMode::Literal {
+            let (touch_up_gate, touch_up_passed, touch_up_reason) =
+                crate::meaning_invariants::evaluate_touch_up_invariants_gate(&unit.text, restored);
+            gates.push(touch_up_gate);
+            if !touch_up_passed {
+                return Some(touch_up_reason);
+            }
+        }
+
+        None
     }
 
     fn attach_claim_shadow(

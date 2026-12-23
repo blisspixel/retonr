@@ -18,6 +18,10 @@ use crate::{ClaimEvidenceComparator, SemanticEvaluator};
 
 mod profiles;
 mod quantities;
+mod touch_up;
+
+pub use touch_up::check_touch_up_invariants;
+pub(crate) use touch_up::evaluate_touch_up_invariants_gate;
 
 /// Gate identifier emitted by the deterministic meaning-invariant hard gate.
 pub const MEANING_INVARIANTS_GATE: &str = "meaning_invariants";
@@ -35,6 +39,14 @@ pub enum MeaningInvariantViolationKind {
     QuantityUnitChanged,
     /// Exact quoted span content changed.
     QuotedSpanChanged,
+    /// Mid-line sentence or clause boundary punctuation changed.
+    SentenceBoundaryChanged,
+    /// Interrogative mood changed via question-mark presence.
+    MoodChanged,
+    /// Pause punctuation after a leading `no` changed polarity meaning.
+    PolarityCommaChanged,
+    /// Comma before a relative pronoun altered restrictive clause scope.
+    RestrictiveCommaChanged,
 }
 
 impl MeaningInvariantViolationKind {
@@ -47,6 +59,10 @@ impl MeaningInvariantViolationKind {
             Self::IdentifierChanged => "identifier_changed",
             Self::QuantityUnitChanged => "quantity_unit_changed",
             Self::QuotedSpanChanged => "quoted_span_changed",
+            Self::SentenceBoundaryChanged => "sentence_boundary_changed",
+            Self::MoodChanged => "mood_changed",
+            Self::PolarityCommaChanged => "polarity_comma_changed",
+            Self::RestrictiveCommaChanged => "restrictive_comma_changed",
         }
     }
 
@@ -67,6 +83,16 @@ impl MeaningInvariantViolationKind {
                 "numeric unit, timezone, or comparison threshold direction changed"
             }
             Self::QuotedSpanChanged => "quoted span content changed between source and candidate",
+            Self::SentenceBoundaryChanged => {
+                "sentence or clause boundary punctuation changed at touch-up"
+            }
+            Self::MoodChanged => "sentence mood punctuation changed between source and candidate",
+            Self::PolarityCommaChanged => {
+                "polarity punctuation changed between source and candidate"
+            }
+            Self::RestrictiveCommaChanged => {
+                "restrictive relative-clause comma changed between source and candidate"
+            }
         }
     }
 }
