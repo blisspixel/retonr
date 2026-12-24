@@ -112,7 +112,6 @@ fn managed_target_filter() -> Result<BpfProgram, HelperFailure> {
         (libc::SYS_fsopen, Vec::new()),
         (libc::SYS_fspick, Vec::new()),
         (libc::SYS_io_uring_setup, Vec::new()),
-        (libc::SYS_mknod, Vec::new()),
         (libc::SYS_mknodat, Vec::new()),
         (libc::SYS_mount, Vec::new()),
         (libc::SYS_mount_setattr, Vec::new()),
@@ -124,6 +123,9 @@ fn managed_target_filter() -> Result<BpfProgram, HelperFailure> {
         (libc::SYS_umount2, Vec::new()),
         (libc::SYS_unshare, Vec::new()),
     ]);
+    // aarch64 and riscv64 have only mknodat, which is denied above.
+    #[cfg(not(any(target_arch = "aarch64", target_arch = "riscv64")))]
+    rules.insert(libc::SYS_mknod, Vec::new());
     rules.insert(libc::SYS_clone, namespace_clone_rules()?);
     let filter = SeccompFilter::new(
         rules,
