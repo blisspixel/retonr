@@ -10,6 +10,39 @@ const PRE_AI_HUMAN_LIBRARY: &str =
     include_str!("../fixtures/writing_samples/licensed_pre_ai_human_v1.json");
 
 #[test]
+fn renamed_copies_cannot_inflate_the_lint_control_sample() {
+    let digest = sha256_hex(b"original");
+    let make_entry = |id: &str, slice: &str| {
+        json!({
+            "sample_id": id,
+            "relative_path": format!("{id}.txt"),
+            "register": "technical_prose",
+            "language": "en",
+            "license": "test-only",
+            "raw_file_sha256": sha256_hex(id.as_bytes()),
+            "measured_slice_sha256": slice,
+            "word_count": 1
+        })
+    };
+    let manifest = |second: &str| {
+        json!({
+            "schema_version": 1,
+            "manifest_id": "distinct-controls",
+            "redistribution": "none",
+            "entries": [make_entry("first", &digest), make_entry("second", second)]
+        })
+        .to_string()
+    };
+    for repeated in [digest.clone(), digest.to_ascii_uppercase()] {
+        assert!(matches!(
+            parse_lint_control_manifest(&manifest(&repeated)),
+            Err(LintControlError::InvalidField("duplicate_measured_slice"))
+        ));
+    }
+    assert!(parse_lint_control_manifest(&manifest(&sha256_hex(b"distinct"))).is_ok());
+}
+
+#[test]
 fn verified_manifest_measures_rates_without_leaking_prose_and_refuses_tampering() {
     let dir = tempdir().expect("tempdir");
     let text =

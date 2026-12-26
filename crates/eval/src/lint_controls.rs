@@ -285,6 +285,7 @@ fn validate_manifest(manifest: &LintControlManifest) -> Result<(), LintControlEr
         return Err(LintControlError::InvalidField("entries"));
     }
     let mut seen = BTreeSet::new();
+    let mut slices = BTreeSet::new();
     for entry in &manifest.entries {
         if !valid_metadata_field(&entry.sample_id) {
             return Err(LintControlError::InvalidField("sample_id"));
@@ -300,6 +301,10 @@ fn validate_manifest(manifest: &LintControlManifest) -> Result<(), LintControlEr
             || !is_sha256_hex(&entry.measured_slice_sha256)
         {
             return Err(LintControlError::InvalidField("entry_metadata"));
+        }
+        // Two paths or source files can still supply the same measured prose.
+        if !slices.insert(entry.measured_slice_sha256.to_ascii_lowercase()) {
+            return Err(LintControlError::InvalidField("duplicate_measured_slice"));
         }
     }
     Ok(())
