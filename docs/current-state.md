@@ -79,6 +79,17 @@ without changing model or runtime qualification status:
   corpora yields 2 punctuation/emoji-only rewrites, 17 `protected_value_changed`
   abstentions, and 40 `semantic_uncertain` abstentions locating all 90 word changes
   with zero truncations.
+- **Scope regression fixtures** ([#202](https://github.com/blisspixel/retonr/issues/202)).
+  Run `cargo test --locked -p rewrite-engine scope_moves` offline. Ten
+  two-clause examples move `only`, `unless`, `except`, `at least` or
+  `no later than` between actions while keeping every word. Two actors and
+  five times per example give 100 paired cases. Literal touch-up abstains on
+  all 100 moves with `SemanticUncertain` and accepts all 100 controls that
+  add just a final period. A test-only check of which clause contains the
+  marker agrees on this fixed grammar. The literal token order already
+  distinguishes these pairs. These related cases do not measure accuracy
+  on general prose, show a benefit from a new gate or replace independent
+  human review of the answer keys.
 - **Touch-up punctuation and identifier-case fidelity gate**: After literal token
   equality succeeds, `RewriteMode::Literal` enforces touch-up invariants rejecting
   six meaning-altering surface flips (`SentenceBoundaryChanged`, `MoodChanged`,
