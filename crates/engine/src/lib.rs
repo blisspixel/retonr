@@ -27,6 +27,8 @@ mod policy;
 mod protection;
 #[cfg(test)]
 mod protection_tests;
+#[cfg(test)]
+mod scope_tests;
 mod selection;
 mod semantic;
 #[cfg(test)]
