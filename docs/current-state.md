@@ -122,7 +122,8 @@ without changing model or runtime qualification status:
   words, 3, 3)`) so sparse markers in long documents stay quiet. `rewrite-eval` adds
   zero-network `--lint-controls <MANIFEST> --controls-dir <DIR>` (enforcing
   `redistribution == "none"`, non-symlink traversal, SHA-256 verification on raw
-  file and slice bytes, exact word-count matching, and content-free JSON rate
+  file and slice bytes, distinct measured slice digests even across different
+  sample IDs and paths, exact word-count matching, and content-free JSON rate
   reporting with exact one-sided 95% Poisson upper bounds and `"sufficient"` at
   `>= 100,000` words and `>= 30` documents) and `--lint-writing-samples <LIBRARY>`.
   Measuring `licensed_pre_ai_human_v1.json` reports 8 documents, 1,210 words, 0
