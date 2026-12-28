@@ -177,6 +177,7 @@ fn publish_rewrite(
     if request.inspection.diff {
         inspect::write_diff(
             &inspect::SafeDiff::compare(source, &result.output),
+            request.inspection.diff_context,
             crate::check::ReportTarget::Diagnostic,
             CommandName::Rewrite,
         )?;

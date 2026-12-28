@@ -16,6 +16,9 @@ use crate::{
     render::escape_for_display,
 };
 
+pub(crate) mod excerpt;
+pub(crate) use excerpt::DiffContext;
+
 const RESYNC_WINDOW: usize = 32;
 
 /// One escaped linear change between source and accepted output.
@@ -33,6 +36,8 @@ pub(crate) struct DiffHunk {
 pub(crate) struct SafeDiff {
     changed: bool,
     hunks: Vec<DiffHunk>,
+    #[serde(skip)]
+    raw_hunks: Vec<excerpt::RawHunk>,
 }
 
 impl SafeDiff {
@@ -41,30 +46,29 @@ impl SafeDiff {
             return Self {
                 changed: false,
                 hunks: Vec::new(),
+                raw_hunks: Vec::new(),
             };
         }
         let source_lines = split_display_lines(source);
         let output_lines = split_display_lines(output);
+        let (hunks, raw_hunks) = greedy_line_hunks(&source_lines, &output_lines);
         Self {
             changed: true,
-            hunks: greedy_line_hunks(&source_lines, &output_lines),
+            hunks,
+            raw_hunks,
         }
     }
 
     pub(crate) fn render_text(&self) -> String {
-        use std::fmt::Write as _;
-        if !self.changed {
-            return "no diff: the original was kept\n".to_owned();
-        }
-        let mut text = format!("diff: changed\nhunks: {}\n", self.hunks.len());
-        for hunk in &self.hunks {
-            let _ = writeln!(
-                text,
-                "{} source_line={} output_line={} source={} output={}",
-                hunk.kind, hunk.source_line, hunk.output_line, hunk.source, hunk.output
-            );
-        }
-        text
+        self.render_text_with_context(DiffContext::Full)
+    }
+
+    pub(crate) fn render_text_with_context(&self, context: DiffContext) -> String {
+        self.excerpt_view(context).render_text()
+    }
+
+    pub(crate) fn excerpt_view(&self, context: DiffContext) -> excerpt::ExcerptView {
+        excerpt::ExcerptView::build(self.changed, &self.raw_hunks, context)
     }
 }
 
@@ -95,10 +99,15 @@ pub(crate) fn require_new_trace_path(path: &Path, command: CommandName) -> Resul
 
 pub(crate) fn write_diff(
     diff: &SafeDiff,
+    context: DiffContext,
     target: ReportTarget,
     command: CommandName,
 ) -> Result<(), RunFailure> {
-    let bytes = diff.render_text().into_bytes();
+    let bytes = match context {
+        DiffContext::Full => diff.render_text(),
+        DiffContext::Fixed | DiffContext::Sentence => diff.render_text_with_context(context),
+    }
+    .into_bytes();
     match target {
         ReportTarget::Data => write_stdout(&bytes, command),
         ReportTarget::Diagnostic => write_stderr(&bytes, command),
@@ -138,8 +147,9 @@ fn write_stderr(bytes: &[u8], command: CommandName) -> Result<(), RunFailure> {
         .map_err(|_| RunFailure::operational(command))
 }
 
-fn greedy_line_hunks(source: &[&str], output: &[&str]) -> Vec<DiffHunk> {
+fn greedy_line_hunks(source: &[&str], output: &[&str]) -> (Vec<DiffHunk>, Vec<excerpt::RawHunk>) {
     let mut hunks = Vec::new();
+    let mut raw_hunks = Vec::new();
     let mut source_index = 0;
     let mut output_index = 0;
     while source_index < source.len() || output_index < output.len() {
@@ -151,41 +161,46 @@ fn greedy_line_hunks(source: &[&str], output: &[&str]) -> Vec<DiffHunk> {
             output_index += 1;
             continue;
         }
-        match next_sync(source, output, source_index, output_index) {
+        let (diff_hunk, raw_hunk) = match next_sync(source, output, source_index, output_index) {
             Sync::Replace => {
-                hunks.push(hunk(
+                let pair = hunk(
                     "replace",
                     source_index,
                     output_index,
                     Some(source[source_index]),
                     Some(output[output_index]),
-                ));
+                );
                 source_index += 1;
                 output_index += 1;
+                pair
             }
             Sync::Delete => {
-                hunks.push(hunk(
+                let pair = hunk(
                     "delete",
                     source_index,
                     output_index,
                     Some(source[source_index]),
                     None,
-                ));
+                );
                 source_index += 1;
+                pair
             }
             Sync::Insert => {
-                hunks.push(hunk(
+                let pair = hunk(
                     "insert",
                     source_index,
                     output_index,
                     None,
                     Some(output[output_index]),
-                ));
+                );
                 output_index += 1;
+                pair
             }
-        }
+        };
+        hunks.push(diff_hunk);
+        raw_hunks.push(raw_hunk);
     }
-    hunks
+    (hunks, raw_hunks)
 }
 
 enum Sync {
@@ -225,14 +240,24 @@ fn hunk(
     output_index: usize,
     source: Option<&str>,
     output: Option<&str>,
-) -> DiffHunk {
-    DiffHunk {
+) -> (DiffHunk, excerpt::RawHunk) {
+    let source_line = (source_index + 1).to_string();
+    let output_line = (output_index + 1).to_string();
+    let diff_hunk = DiffHunk {
         kind,
-        source_line: (source_index + 1).to_string(),
-        output_line: (output_index + 1).to_string(),
+        source_line: source_line.clone(),
+        output_line: output_line.clone(),
         source: source.map_or_else(String::new, escape_for_display),
         output: output.map_or_else(String::new, escape_for_display),
-    }
+    };
+    let raw_hunk = excerpt::RawHunk {
+        kind,
+        source_line,
+        output_line,
+        source: source.map(str::to_owned),
+        output: output.map(str::to_owned),
+    };
+    (diff_hunk, raw_hunk)
 }
 
 fn split_display_lines(bytes: &[u8]) -> Vec<&str> {

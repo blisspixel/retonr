@@ -99,6 +99,7 @@ fn run(cli: Cli) -> Result<ExitCode, (RunFailure, ReportFormat)> {
             raw_terminal,
             yes,
             diff,
+            diff_context,
             dry_run,
             trace,
             recursive,
@@ -125,6 +126,8 @@ fn run(cli: Cli) -> Result<ExitCode, (RunFailure, ReportFormat)> {
                 confirmed: yes,
                 inspection: check::CheckInspection {
                     diff,
+                    diff_context: diff_context
+                        .map_or(check::inspect::DiffContext::Full, Into::into),
                     dry_run,
                     trace,
                 },
@@ -149,6 +152,7 @@ fn run(cli: Cli) -> Result<ExitCode, (RunFailure, ReportFormat)> {
             raw_terminal,
             yes,
             diff,
+            diff_context,
             dry_run,
             trace,
             receipt,
@@ -207,6 +211,8 @@ fn run(cli: Cli) -> Result<ExitCode, (RunFailure, ReportFormat)> {
                     confirmed: yes,
                     inspection: check::CheckInspection {
                         diff,
+                        diff_context: diff_context
+                            .map_or(check::inspect::DiffContext::Full, Into::into),
                         dry_run,
                         trace,
                     },
@@ -389,6 +395,7 @@ fn requested_format(arguments: &[OsString]) -> ReportFormat {
                 | "--protect"
                 | "-o"
                 | "--output"
+                | "--diff-context"
                 | "--trace"
                 | "--receipt"
                 | "--edit-level"

@@ -1,9 +1,30 @@
 //! Declarative command-line arguments shared by help, completion, and dispatch.
 
 use crate::{EditLevelArg, contract::ReportFormat, model::ModelCommand, presentation::ColorChoice};
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use clap_complete::Shell;
 use std::path::PathBuf;
+
+/// Optional display mode for `--diff` on long unwrapped lines.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
+pub(crate) enum DiffContextArg {
+    /// Complete escaped source and output lines (default).
+    Full,
+    /// Fixed-width character excerpt around each changed span.
+    Fixed,
+    /// Enclosing sentence and one immediate neighboring sentence on each side.
+    Sentence,
+}
+
+impl From<DiffContextArg> for crate::check::inspect::DiffContext {
+    fn from(value: DiffContextArg) -> Self {
+        match value {
+            DiffContextArg::Full => Self::Full,
+            DiffContextArg::Fixed => Self::Fixed,
+            DiffContextArg::Sentence => Self::Sentence,
+        }
+    }
+}
 
 const EXAMPLES: &str = "\
 Examples:
@@ -140,6 +161,14 @@ pub(crate) enum Command {
         /// Write an escaped linear diff of source versus accepted output.
         #[arg(long)]
         diff: bool,
+        /// Optional display view for `--diff` on long unwrapped lines (display-only).
+        #[arg(
+            long = "diff-context",
+            value_enum,
+            value_name = "full|fixed|sentence",
+            requires = "diff"
+        )]
+        diff_context: Option<DiffContextArg>,
         /// Compute the report without writing --output or replacing the source.
         #[arg(long)]
         dry_run: bool,
@@ -202,6 +231,14 @@ pub(crate) enum Command {
         /// Write an escaped linear diff of source versus accepted output.
         #[arg(long)]
         diff: bool,
+        /// Optional display view for `--diff` on long unwrapped lines (display-only).
+        #[arg(
+            long = "diff-context",
+            value_enum,
+            value_name = "full|fixed|sentence",
+            requires = "diff"
+        )]
+        diff_context: Option<DiffContextArg>,
         /// Compute the report without writing --output or replacing the source.
         #[arg(long)]
         dry_run: bool,
