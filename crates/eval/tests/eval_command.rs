@@ -844,3 +844,73 @@ fn meaning_check_command_runs_offline_redacted_and_bit_identical_across_workers(
         json["summary"]["total_planted_flips"]
     );
 }
+
+#[test]
+fn scope_check_command_runs_offline_redacted_and_bit_identical_across_workers() {
+    let single = Command::cargo_bin("rewrite-eval")
+        .expect("compiled evaluation runner")
+        .args(["--scope-check", "--workers", "1"])
+        .assert()
+        .success()
+        .stderr(predicate::str::is_empty())
+        .get_output()
+        .stdout
+        .clone();
+    let parallel = Command::cargo_bin("rewrite-eval")
+        .expect("compiled evaluation runner")
+        .args(["--scope-check", "--workers", "4"])
+        .assert()
+        .success()
+        .stderr(predicate::str::is_empty())
+        .get_output()
+        .stdout
+        .clone();
+    assert_eq!(
+        single, parallel,
+        "--scope-check output must be bit-identical across --workers 1 and --workers 4"
+    );
+
+    let text = String::from_utf8(single.clone()).expect("utf8 scope-check output");
+    assert!(!text.contains("Ana"));
+    assert!(!text.contains("Bea"));
+    assert!(!text.contains("midnight"));
+    let json: serde_json::Value = serde_json::from_slice(&single).expect("parse scope-check");
+    assert_eq!(json["summary"]["passed"], true);
+    assert_eq!(
+        json["provenance"]["execution_mode"],
+        "offline_pinned_counterfactual_scope"
+    );
+    assert_eq!(json["provenance"]["production_approval"], "none");
+    assert_eq!(json["summary"]["underlying_fixtures_scored"], 10);
+    assert_eq!(json["summary"]["total_paired_probes"], 100);
+    assert_eq!(json["summary"]["total_decisions_checked"], 200);
+    assert_eq!(json["summary"]["split_disjoint_before_expansion"], true);
+    assert_eq!(json["summary"]["observation_authority_violations"], 0);
+    assert_eq!(json["summary"]["trivial_always_review_rejected"], true);
+    assert_eq!(json["touch_up_gate"]["harmful_auto_accepts"], 0);
+    assert_eq!(json["touch_up_gate"]["harmless_blocked"], 0);
+    assert_eq!(
+        json["touch_up_gate"]["family_uncertainty"]["clusters_evaluated"],
+        5
+    );
+    assert_eq!(
+        json["touch_up_gate"]["family_uncertainty"]["evidence_status"],
+        "insufficient_evidence"
+    );
+    assert_eq!(
+        json["clause_local_anchor_observation"]["authority"],
+        "observation_only"
+    );
+    assert_eq!(
+        json["clause_local_anchor_observation"]["harmful_auto_accepts"],
+        0
+    );
+    assert_eq!(
+        json["clause_local_anchor_observation"]["harmless_blocked"],
+        0
+    );
+    assert_eq!(
+        json["always_review_baseline"]["rejected_as_trivial_always_review"],
+        true
+    );
+}

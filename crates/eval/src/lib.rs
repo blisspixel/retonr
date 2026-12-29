@@ -24,6 +24,7 @@ mod local_ollama_model_binding;
 mod local_ollama_preflight;
 mod meaning_check;
 mod protocol_projection;
+mod scope_check;
 mod suite;
 mod verified_candidate_batch;
 mod verified_candidate_batch_set;
@@ -212,6 +213,15 @@ pub use protocol_projection::{
     build_editorial_projection_report, build_stage_one_smoke_projection_report,
     project_editorial_corpora_suite, project_full_checked_in_editorial_suite,
     project_stage_one_smoke_suite, project_stage_two_editorial_suite, project_suite_repetitions,
+};
+pub use scope_check::{
+    ArmComparisonReport, ArmFamilyMetrics, BoundaryControlSummary, ClauseAnchorObservation,
+    ClausePosition, ClusterUncertaintySummary, ExcludedAmbiguousFixture,
+    MIN_SUFFICIENT_SCOPE_CLUSTERS, QualifierFamily, SCOPE_ACTORS, SCOPE_CHECK_NOTICE,
+    SCOPE_CHECK_SCHEMA_VERSION, SCOPE_TIMES, ScopeAnswerKey, ScopeCheckProvenance,
+    ScopeCheckReport, ScopeCheckSummary, ScopeClaimBoundaries, ScopeFixtureRecord, ScopeSplit,
+    SecondReaderDisposition, SplitArmMetrics, builtin_scope_fixtures, observe_clause_local_anchor,
+    run_scope_check_suite, run_scope_check_with_fixtures, validate_fixture_answer_key,
 };
 pub use suite::{
     CategoryResult, DEFAULT_EVALUATION_WORKER_CAP, EVALUATION_SCHEMA_VERSION, EvaluationError,

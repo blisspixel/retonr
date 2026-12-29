@@ -25,6 +25,10 @@ use main_commands::{
 /// Runs versioned fidelity, scorecard, baseline, calibration, projection, or corpus operations.
 #[derive(Debug, Parser)]
 #[command(name = "rewrite-eval", version, about)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "clap derives independent mutually-exclusive boolean mode flags"
+)]
 struct Cli {
     /// JSON evaluation suite.
     #[arg(
@@ -44,7 +48,8 @@ struct Cli {
             "lint",
             "project_smoke",
             "project_editorial",
-            "meaning_check"
+            "meaning_check",
+            "scope_check"
         ],
         conflicts_with_all = [
             "editorial_corpus",
@@ -61,7 +66,8 @@ struct Cli {
             "lint",
             "project_smoke",
             "project_editorial",
-            "meaning_check"
+            "meaning_check",
+            "scope_check"
         ]
     )]
     suite: Option<PathBuf>,
@@ -129,11 +135,38 @@ struct Cli {
             "lint",
             "project_smoke",
             "project_editorial",
+            "scope_check",
             "data_dir",
             "artifact_id"
         ]
     )]
     meaning_check: bool,
+    /// Run the pinned offline Issue #202 counterfactual scope-check suite.
+    #[arg(
+        long,
+        conflicts_with_all = [
+            "suite",
+            "baseline",
+            "editorial_corpus",
+            "writing_samples",
+            "watermark_research",
+            "claim_shadow_calibration",
+            "hybrid_scorecard",
+            "ollama_preflight",
+            "ollama_attested_preflight",
+            "ollama_bound_preflight",
+            "lint_corpus",
+            "lint",
+            "lint_controls",
+            "lint_writing_samples",
+            "project_smoke",
+            "project_editorial",
+            "meaning_check",
+            "data_dir",
+            "artifact_id"
+        ]
+    )]
+    scope_check: bool,
     /// Run a bound deterministic and structured-observation hybrid scorecard.
     #[arg(
         long,
