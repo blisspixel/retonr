@@ -23,16 +23,27 @@ pub use program_lineage::{
 };
 #[cfg(feature = "retained-program-closure")]
 pub use retained_program_closure::{
-    CARGO_SOURCE_CLOSURE_PROCEDURE_ID, CARGO_SOURCE_CLOSURE_PROCEDURE_VERSION,
+    AlpinePublicKeyMaterial, CARGO_SOURCE_CLOSURE_PROCEDURE_ID,
+    CARGO_SOURCE_CLOSURE_PROCEDURE_VERSION, CNSA_2_0_ACQUISITION_GATE_DATE,
+    CNSA_2_0_LEGACY_RETIREMENT_DATE, CNSA_2_0_LEGACY_RETIREMENT_UNIX_SECONDS,
+    CNSA_2_0_MINIMUM_TRANSPORT_PROTOCOL, CNSA_2_0_OPERATIONAL_MANDATE_DATE,
     CargoSourceClosureError, CargoSourceClosureLimits, CargoSourceClosureReviewerFacts,
+    DateEvidenceKind, FIPS_204_PUBLICATION_UNIX_SECONDS, KeyFingerprintScheme,
+    MAXIMUM_PROVENANCE_RECORD_BYTES, ML_DSA_87_PUBLIC_KEY_BYTES, ML_DSA_87_SIGNATURE_BYTES,
+    NIST_IR_8547_CLASSICAL_DEPRECATION_DATE, NIST_IR_8547_CLASSICAL_DISALLOWANCE_DATE,
+    ProvenancePolicyDecision, ProvenancePolicyStanding, ProvenanceVerificationInput,
     RETAINED_PROGRAM_LICENSE_EVIDENCE_PROCEDURE_ID,
-    RETAINED_PROGRAM_LICENSE_EVIDENCE_PROCEDURE_VERSION, RetainedProgramLicenseEvidenceClosureId,
-    RetainedProgramLicenseEvidenceError, RetainedProgramLicenseEvidenceLimits,
-    RetainedProgramLicenseEvidenceReviewerFacts, RetainedProgramUpstreamClosureError,
-    RetainedProgramUpstreamClosureId, VerifiedAlpineReleaseUpstream, VerifiedCargoSourceClosure,
+    RETAINED_PROGRAM_LICENSE_EVIDENCE_PROCEDURE_VERSION, RETAINED_SOURCE_PROVENANCE_SCHEMA_VERSION,
+    RetainedProgramLicenseEvidenceClosureId, RetainedProgramLicenseEvidenceError,
+    RetainedProgramLicenseEvidenceLimits, RetainedProgramLicenseEvidenceReviewerFacts,
+    RetainedProgramUpstreamClosureError, RetainedProgramUpstreamClosureId, RetainedSourceDigests,
+    RetainedSourceEdition, RetainedSourceProvenanceError, RetainedSourceProvenanceRecord,
+    SignatureSuite, SourceDateEvidence, StandardsTransitionSchedule, VerificationAuthorityProfile,
+    VerifiedAlpineReleaseUpstream, VerifiedCargoSourceClosure, VerifiedKeyIdentity,
     VerifiedRetainedProgramLicenseEvidenceClosure, VerifiedRetainedProgramUpstreamClosure,
-    VerifiedRustReleaseUpstream, verify_cargo_source_closure,
-    verify_retained_program_license_evidence_closure, verify_retained_program_upstream_closure,
+    VerifiedRetainedSourceProvenance, VerifiedRustReleaseUpstream, standards_transition_schedule,
+    verify_cargo_source_closure, verify_retained_program_license_evidence_closure,
+    verify_retained_program_upstream_closure, verify_retained_source_provenance,
 };
 pub use verify::verify_runtime_source_build_inputs;
 

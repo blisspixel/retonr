@@ -1,4 +1,5 @@
 use ring::signature::{RSA_PKCS1_2048_8192_SHA1_FOR_LEGACY_USE_ONLY, RsaPublicKeyComponents};
+use sha2::{Digest as _, Sha256};
 
 use super::armor;
 
@@ -9,11 +10,22 @@ const RSA_ENCRYPTION_IDENTIFIER: &[u8] = &[
     0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00,
 ];
 
-pub(super) fn verify_rsa_sha1(pem: &[u8], message: &[u8], signature: &[u8]) -> Result<(), ()> {
-    let der = armor::decode_pem(pem, PEM_BEGIN, PEM_END, MAXIMUM_PUBLIC_KEY_BYTES)?;
-    let key = parse_spki(&der)?;
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(in super::super) enum DerVerificationFailure {
+    InvalidPublicKey,
+    InvalidSignature,
+}
+
+pub(super) fn verify_rsa_sha1_with_spki_digest(
+    pem: &[u8],
+    message: &[u8],
+    signature: &[u8],
+) -> Result<String, DerVerificationFailure> {
+    let der = armor::decode_pem(pem, PEM_BEGIN, PEM_END, MAXIMUM_PUBLIC_KEY_BYTES)
+        .map_err(|()| DerVerificationFailure::InvalidPublicKey)?;
+    let key = parse_spki(&der).map_err(|()| DerVerificationFailure::InvalidPublicKey)?;
     if signature.len() != key.modulus.len() {
-        return Err(());
+        return Err(DerVerificationFailure::InvalidSignature);
     }
     RsaPublicKeyComponents {
         n: key.modulus,
@@ -24,7 +36,18 @@ pub(super) fn verify_rsa_sha1(pem: &[u8], message: &[u8], signature: &[u8]) -> R
         message,
         signature,
     )
-    .map_err(|_| ())
+    .map_err(|_| DerVerificationFailure::InvalidSignature)?;
+    Ok(lowercase_hex(&Sha256::digest(&der)))
+}
+
+fn lowercase_hex(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut result = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        result.push(char::from(HEX[usize::from(byte >> 4)]));
+        result.push(char::from(HEX[usize::from(byte & 0x0f)]));
+    }
+    result
 }
 
 struct RsaKey<'a> {
