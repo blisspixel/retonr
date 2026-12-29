@@ -59,6 +59,7 @@ cargo run --locked -p retonr-cli -- model --help
 cargo run --locked -p rewrite-eval -- crates/eval/fixtures/core.json
 cargo run --locked -p rewrite-eval -- --meaning-check
 cargo run --locked -p rewrite-eval -- --scope-check
+cargo run --locked -p rewrite-eval -- --redundant-explanation-check
 cargo run --locked -p rewrite-eval -- --lint-corpus crates/eval/fixtures/editorial_slop_v1.json
 cargo run --locked -p rewrite-eval -- --lint-writing-samples crates/eval/fixtures/writing_samples/licensed_pre_ai_human_v1.json
 cargo run --locked -p rewrite-eval -- --lint-writing-samples crates/eval/fixtures/writing_samples/licensed_pre_ai_human_v1.json --max-rate-per-10k 1.0
@@ -81,6 +82,28 @@ without changing model or runtime qualification status:
   corpora yields 2 punctuation/emoji-only rewrites, 17 `protected_value_changed`
   abstentions, and 40 `semantic_uncertain` abstentions locating all 90 word changes
   with zero truncations.
+- **Offline context-aware redundant-explanation review harness**
+  ([#195](https://github.com/blisspixel/retonr/issues/195)).
+  Run `cargo run --locked -p rewrite-eval -- --redundant-explanation-check`
+  offline. Evaluates 24 original synthetic passages across three registers
+  (`report`, `email`, and `fiction`, 8 passages per register) covering matched
+  cases `(a)` redundant explanations (6 positives: 3 cue-led restatements and 3
+  cue-free restatements), `(b)` necessary qualifications or counterexamples,
+  `(c)` intentional refrains or comedic timing, `(d)` required recaps for a
+  separate audience, `(e)` quoted or attributed language, clean narrative
+  exposition, and technical definitions (18 matched negative controls), with
+  author identity excluded from all labels. Compares unchanged source, today's
+  exact deterministic lint (`repeated_conclusion`: 0/6 positives caught because
+  context-aware restatements lack `in conclusion` openers), and an
+  observation-only linked-span review observer (`authority:
+  "provisional_review_only"`, `action: "retain_or_review"`), which achieves 6/6
+  genuinely useful findings (`10,000` bps precision and recall), 0/18 false
+  alarms across all three registers, 0 unsupported spans (every finding links
+  two exact non-overlapping UTF-8 source spans with brief applicability), 0
+  authority violations, and bit-identical content-free JSON across `--workers 1`
+  and `--workers 4`. Default lint, literal touch-up gates, author structure,
+  and edit authority remain unchanged, and independent human review for clarity
+  and voice preservation remains pending.
 - **Scope regression fixtures and offline counterfactual scope harness**
   ([#202](https://github.com/blisspixel/retonr/issues/202)).
   Run `cargo test --locked -p rewrite-engine scope_moves` or

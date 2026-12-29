@@ -914,3 +914,63 @@ fn scope_check_command_runs_offline_redacted_and_bit_identical_across_workers() 
         true
     );
 }
+
+#[test]
+fn redundant_explanation_check_cli_is_content_free_and_bit_identical_across_workers() {
+    let single = Command::cargo_bin("rewrite-eval")
+        .expect("compiled evaluation runner")
+        .args(["--redundant-explanation-check", "--workers", "1"])
+        .assert()
+        .success()
+        .stderr(predicate::str::is_empty())
+        .get_output()
+        .stdout
+        .clone();
+    let parallel = Command::cargo_bin("rewrite-eval")
+        .expect("compiled evaluation runner")
+        .args(["--redundant-explanation-check", "--workers", "4"])
+        .assert()
+        .success()
+        .stderr(predicate::str::is_empty())
+        .get_output()
+        .stdout
+        .clone();
+    assert_eq!(
+        single, parallel,
+        "--redundant-explanation-check output must be bit-identical across --workers 1 and --workers 4"
+    );
+
+    let text = String::from_utf8(single.clone()).expect("utf8 output");
+    assert!(!text.contains("brass compass"));
+    assert!(!text.contains("vendor invoice"));
+    assert!(!text.contains("nightly backup archive"));
+    let json: serde_json::Value = serde_json::from_slice(&single).expect("parse JSON");
+    assert_eq!(json["summary"]["passed"], true);
+    assert_eq!(json["summary"]["passages_evaluated"], 24);
+    assert_eq!(json["summary"]["positive_passages"], 6);
+    assert_eq!(json["summary"]["negative_control_passages"], 18);
+    assert_eq!(json["summary"]["authority_violations"], 0);
+    assert_eq!(json["summary"]["structure_preservation_violations"], 0);
+    assert_eq!(
+        json["provisional_linked_review"]["authority"],
+        "provisional_review_only"
+    );
+    assert_eq!(
+        json["provisional_linked_review"]["genuinely_useful_findings"],
+        6
+    );
+    assert_eq!(json["provisional_linked_review"]["false_alarms"], 0);
+    assert_eq!(json["provisional_linked_review"]["unsupported_evidence"], 0);
+    assert_eq!(json["provisional_linked_review"]["precision_bps"], 10_000);
+    assert_eq!(json["provisional_linked_review"]["recall_bps"], 10_000);
+    assert_eq!(
+        json["provisional_linked_review"]["false_positive_rate_bps"],
+        0
+    );
+
+    Command::cargo_bin("rewrite-eval")
+        .expect("compiled evaluation runner")
+        .args(["--redundant-explanation-check", "--scope-check"])
+        .assert()
+        .failure();
+}

@@ -49,7 +49,8 @@ struct Cli {
             "project_smoke",
             "project_editorial",
             "meaning_check",
-            "scope_check"
+            "scope_check",
+            "redundant_explanation_check"
         ],
         conflicts_with_all = [
             "editorial_corpus",
@@ -67,7 +68,8 @@ struct Cli {
             "project_smoke",
             "project_editorial",
             "meaning_check",
-            "scope_check"
+            "scope_check",
+            "redundant_explanation_check"
         ]
     )]
     suite: Option<PathBuf>,
@@ -162,11 +164,39 @@ struct Cli {
             "project_smoke",
             "project_editorial",
             "meaning_check",
+            "redundant_explanation_check",
             "data_dir",
             "artifact_id"
         ]
     )]
     scope_check: bool,
+    /// Run the pinned offline Issue #195 redundant-explanation editorial review suite.
+    #[arg(
+        long,
+        conflicts_with_all = [
+            "suite",
+            "baseline",
+            "editorial_corpus",
+            "writing_samples",
+            "watermark_research",
+            "claim_shadow_calibration",
+            "hybrid_scorecard",
+            "ollama_preflight",
+            "ollama_attested_preflight",
+            "ollama_bound_preflight",
+            "lint_corpus",
+            "lint",
+            "lint_controls",
+            "lint_writing_samples",
+            "project_smoke",
+            "project_editorial",
+            "meaning_check",
+            "scope_check",
+            "data_dir",
+            "artifact_id"
+        ]
+    )]
+    redundant_explanation_check: bool,
     /// Run a bound deterministic and structured-observation hybrid scorecard.
     #[arg(
         long,
