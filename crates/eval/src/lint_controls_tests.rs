@@ -195,14 +195,32 @@ fn manifest_refuses_traversal_redistribution_and_word_count_mismatch() {
 }
 
 #[test]
-fn checked_in_pre_ai_human_library_reports_insufficient_evidence_and_no_prose() {
+fn checked_in_pre_ai_human_library_reports_all_families_periods_and_no_prose() {
     let library = parse_writing_sample_library(PRE_AI_HUMAN_LIBRARY).expect("parse library");
     let report = measure_writing_sample_library_lint_rates(&library).expect("measure library");
     assert_eq!(report.source_kind, "writing_sample_library");
-    assert_eq!(report.documents_total, library.samples.len());
+    assert_eq!(report.documents_total, 8);
+    assert_eq!(report.distinct_clusters, 8);
+    assert_eq!(report.total_words, 1_210);
+    assert_eq!(report.total_findings, 0);
+    assert_eq!(report.total_catalog_rules, 47);
+    assert_eq!(report.all_families.len(), 47);
+    assert_eq!(report.by_family.len(), 0);
+    assert_eq!(report.findings_per_1k_words, "0.00");
+    assert_eq!(report.findings_per_10k_words, "0.00");
+    assert_eq!(report.lower_95_per_10k_words, "0.00");
+    assert_eq!(report.upper_95_per_10k_words, "24.76");
+    assert_eq!(report.document_firing_share_pct, "0.00%");
+    assert_eq!(report.document_share_exact_upper_95_pct, "31.23%");
     assert!(!report.sufficient_evidence);
     assert_eq!(report.evidence_status, "insufficient_evidence");
     assert_ne!(report.by_register, []);
+    let periods: Vec<&str> = report
+        .by_period
+        .iter()
+        .map(|row| row.stratum.as_str())
+        .collect();
+    assert_eq!(periods, vec!["1980s", "1990s", "2000s"]);
 
     let json = serde_json::to_string(&report).expect("serialize");
     for sample in &library.samples {
@@ -211,6 +229,107 @@ fn checked_in_pre_ai_human_library_reports_insufficient_evidence_and_no_prose() 
             !json.contains(first_line),
             "report leaked excerpt from {}",
             sample.id
+        );
+    }
+
+    let roundtrip = parse_lint_controls_report(&json).expect("parse saved report");
+    assert_eq!(roundtrip, report);
+}
+
+#[test]
+fn statistical_bounds_match_reference_table_and_brackets() {
+    let cases = [
+        (0, 8, "31.23%"),
+        (0, 30, "9.50%"),
+        (0, 100, "2.95%"),
+        (0, 300, "0.99%"),
+        (8, 8, "100.00%"),
+    ];
+    for (hits, total, expected_upper) in cases {
+        let metrics = math::compute_document_share_metrics(hits, total);
+        assert_eq!(
+            metrics.exact_upper_95_text, expected_upper,
+            "mismatch for {hits}/{total}"
+        );
+    }
+
+    let partial = math::compute_document_share_metrics(2, 10);
+    assert_eq!(partial.share_text, "20.00%");
+    assert!(partial.exact_upper_95_hundredths > 2_000);
+    assert!(partial.exact_upper_95_hundredths < 6_000);
+
+    let zero_rate = math::compute_rate_metrics(0, 10_000);
+    assert_eq!(zero_rate.per_1k, "0.00");
+    assert_eq!(zero_rate.per_10k, "0.00");
+    assert_eq!(zero_rate.lower_95_per_10k, "0.00");
+    assert_eq!(zero_rate.upper_95_per_10k, "3.00");
+
+    let nonzero_rate = math::compute_rate_metrics(5, 10_000);
+    assert_eq!(nonzero_rate.per_1k, "0.50");
+    assert_eq!(nonzero_rate.per_10k, "5.00");
+    assert!(nonzero_rate.lower_95_per_10k_hundredths > 0);
+    assert!(nonzero_rate.lower_95_per_10k_hundredths < nonzero_rate.per_10k_hundredths);
+    assert!(nonzero_rate.upper_95_per_10k_hundredths > nonzero_rate.per_10k_hundredths);
+}
+
+#[test]
+fn governance_metadata_validates_and_rate_ceiling_parser_rejects_malformed_inputs() {
+    let digest = sha256_hex(b"hello world");
+    let valid = json!({
+        "schema_version": 1,
+        "manifest_id": "gov-v1",
+        "redistribution": "none",
+        "entries": [{
+            "sample_id": "s1",
+            "relative_path": "s1.txt",
+            "register": "essay",
+            "language": "en",
+            "license": "CC-BY-4.0",
+            "raw_file_sha256": digest,
+            "measured_slice_sha256": digest,
+            "word_count": 2,
+            "cluster_id": "work-1",
+            "period": "1990s",
+            "source_title": "Sample Work",
+            "canonical_url": "https://example.invalid/work-1",
+            "retrieval_date": "2026-04-01",
+            "permitted_purpose": "offline_lint_rate_audit",
+            "attribution": "Author (1995), CC-BY-4.0",
+            "reviewer_decision": "approved_local_only",
+            "slice_rule": "full_document"
+        }]
+    });
+    assert!(parse_lint_control_manifest(&valid.to_string()).is_ok());
+
+    let bad_cluster = json!({
+        "schema_version": 1,
+        "manifest_id": "gov-bad",
+        "redistribution": "none",
+        "entries": [{
+            "sample_id": "s1",
+            "relative_path": "s1.txt",
+            "register": "essay",
+            "language": "en",
+            "license": "CC-BY-4.0",
+            "raw_file_sha256": digest,
+            "measured_slice_sha256": digest,
+            "word_count": 2,
+            "cluster_id": "bad-\u{202E}cluster"
+        }]
+    });
+    assert!(matches!(
+        parse_lint_control_manifest(&bad_cluster.to_string()),
+        Err(LintControlError::InvalidField("cluster_id"))
+    ));
+
+    assert_eq!(parse_rate_per_10k_hundredths("0").expect("0"), 0);
+    assert_eq!(parse_rate_per_10k_hundredths("1").expect("1"), 100);
+    assert_eq!(parse_rate_per_10k_hundredths("1.5").expect("1.5"), 150);
+    assert_eq!(parse_rate_per_10k_hundredths("2.75").expect("2.75"), 275);
+    for invalid in ["", "-1", "1.234", "NaN", "1.", ".5", "abc"] {
+        assert!(
+            parse_rate_per_10k_hundredths(invalid).is_err(),
+            "expected `{invalid}` to fail"
         );
     }
 }

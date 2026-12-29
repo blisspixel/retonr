@@ -61,7 +61,8 @@ cargo run --locked -p rewrite-eval -- --meaning-check
 cargo run --locked -p rewrite-eval -- --scope-check
 cargo run --locked -p rewrite-eval -- --lint-corpus crates/eval/fixtures/editorial_slop_v1.json
 cargo run --locked -p rewrite-eval -- --lint-writing-samples crates/eval/fixtures/writing_samples/licensed_pre_ai_human_v1.json
-cargo run --locked -p rewrite-eval -- --lint-controls manifest.json --controls-dir controls/
+cargo run --locked -p rewrite-eval -- --lint-writing-samples crates/eval/fixtures/writing_samples/licensed_pre_ai_human_v1.json --max-rate-per-10k 1.0
+cargo run --locked -p rewrite-eval -- --lint-controls manifest.json --controls-dir controls/ --max-rate-per-10k 1.0 --compare-lint-controls baseline-report.json
 cargo run --locked -p rewrite-eval -- --lint draft.txt
 ```
 
@@ -189,7 +190,8 @@ without changing model or runtime qualification status:
   bounded passes (up to 10 passes), verify fidelity (newline events, protected
   occurrences) and zero newly introduced findings after each edit, and write `-o PATH`
   only when `retonr check` accepts the resulting candidate.
-- **Dash and pileup narrowing plus offline hash-only lint controls**:
+- **Dash and pileup narrowing plus offline hash-only lint controls**
+  ([#193](https://github.com/blisspixel/retonr/issues/193)):
   `excessive_dash_density` skips unspaced numeric en-dash ranges between ASCII digits
   (such as `1999-2003` written with U+2013), and `transition_pileup` /
   `summary_pileup` normalize firing against 1,000-word density (`rate_met(count,
@@ -197,13 +199,27 @@ without changing model or runtime qualification status:
   zero-network `--lint-controls <MANIFEST> --controls-dir <DIR>` (enforcing
   `redistribution == "none"`, non-symlink traversal, SHA-256 verification on raw
   file and slice bytes, distinct measured slice digests even across different
-  sample IDs and paths, exact word-count matching, and content-free JSON rate
-  reporting with exact one-sided 95% Poisson upper bounds and `"sufficient"` at
-  `>= 100,000` words and `>= 30` documents) and `--lint-writing-samples <LIBRARY>`.
-  Measuring `licensed_pre_ai_human_v1.json` reports 8 documents, 1,210 words, 0
-  findings across 47 catalog rules, `0.00` per 10,000 words, and a 95% upper bound
-  of `24.76` per 10,000 words (`insufficient_evidence` until an owner-authorized
-  held-out corpus is supplied locally).
+  sample IDs and paths, optional data-policy provenance metadata including
+  `cluster_id`, `period`, `source_title`, `canonical_url`, `retrieval_date`,
+  `permitted_purpose`, `attribution`, `reviewer_decision`, and `slice_rule`, exact
+  word-count matching, and content-free JSON rate reporting) and
+  `--lint-writing-samples <LIBRARY>`. Reports cover all 47 `RuleCatalog::ALL`
+  families (`all_families` alongside triggered `by_family`), per-register,
+  per-period, per-language, and per-length-band strata, rates per 1,000 and per
+  10,000 words with exact one-sided 95% Poisson lower/upper bounds, and document
+  firing shares with Wilson 95% and exact one-sided 95% Clopper-Pearson binomial
+  upper bounds, requiring `>= 100,000` words and `>= 30` distinct `cluster_id`s
+  before reporting `"sufficient"`. Optional `--max-rate-per-10k <RATE>` evaluates
+  every catalog family against a predeclared rate ceiling (reporting both observed
+  `passed` and `strict_upper_bound_passed`), and `--compare-lint-controls
+  <BASELINE_REPORT>` compares saved hash-only reports for per-family regressions
+  and corpus comparability, exiting non-zero on breach or regression. Measuring
+  `licensed_pre_ai_human_v1.json` reports 8 documents (8 distinct clusters across
+  `1980s`, `1990s`, and `2000s`), 1,210 words, 0 findings across all 47 catalog
+  rules, `0.00` per 1,000 and per 10,000 words, a 95% Poisson upper bound of
+  `24.76` per 10,000 words, and a 95% exact binomial document-share upper bound of
+  `31.23%` (`insufficient_evidence` until an owner-authorized held-out corpus is
+  supplied locally).
 - **Algorithm-agile provenance for retained runtime-source evidence**
   ([#200](https://github.com/blisspixel/retonr/issues/200)):
   `rewrite-ollama-package` now emits and verifies schema-versioned canonical
