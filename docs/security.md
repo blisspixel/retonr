@@ -562,10 +562,11 @@ Controls:
   authority profiles (`historical_classical_retained_v1` vs
   `prospective_cnsa_2_0_pq_v1`). Keep historical classical RSA evidence strictly
   separate from prospective CNSA 2.0 / FIPS 204 ML-DSA-87 compliance, reject
-  algorithm downgrades and malformed 2,592-byte public key / 4,627-byte signature
-  envelopes offline, and fail closed on prospective ML-DSA-87 cryptographic
-  verification until upstream release providers publish independently rooted
-  FIPS 204 signatures and a reviewed verifier is pinned before the NIST IR 8547
+  algorithm downgrades, malformed 2,592-byte public key / 4,627-byte signature
+  envelopes, and RFC 10073 section 9.3 key-separation violations offline, and
+  verify prospective ML-DSA-87 signatures natively in pure Rust (`fips204`,
+  `fips_validation_claimed: false`) while waiting for upstream release providers
+  to publish independently rooted FIPS 204 signatures before the NIST IR 8547
   (2030 deprecation / 2035 disallowance) and CNSA 2.0 (Jan 1, 2027 acquisition
   gate / Dec 31, 2030 legacy retirement / Dec 31, 2031 operational mandate)
   cutoffs.

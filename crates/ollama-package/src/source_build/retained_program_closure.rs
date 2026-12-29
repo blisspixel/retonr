@@ -39,14 +39,16 @@ pub use provenance::{
     AlpinePublicKeyMaterial, CNSA_2_0_ACQUISITION_GATE_DATE, CNSA_2_0_LEGACY_RETIREMENT_DATE,
     CNSA_2_0_LEGACY_RETIREMENT_UNIX_SECONDS, CNSA_2_0_MINIMUM_TRANSPORT_PROTOCOL,
     CNSA_2_0_OPERATIONAL_MANDATE_DATE, DateEvidenceKind, FIPS_204_PUBLICATION_UNIX_SECONDS,
-    KeyFingerprintScheme, MAXIMUM_PROVENANCE_RECORD_BYTES, ML_DSA_87_PUBLIC_KEY_BYTES,
-    ML_DSA_87_SIGNATURE_BYTES, NIST_IR_8547_CLASSICAL_DEPRECATION_DATE,
+    KeyFingerprintScheme, KeySeparationEntry, MAXIMUM_PROVENANCE_RECORD_BYTES,
+    ML_DSA_87_PUBLIC_KEY_BYTES, ML_DSA_87_RHO_PREFIX_BYTES, ML_DSA_87_SIGNATURE_BYTES,
+    ML_DSA_87_SIGNING_CONTEXT, NIST_IR_8547_CLASSICAL_DEPRECATION_DATE,
     NIST_IR_8547_CLASSICAL_DISALLOWANCE_DATE, ProvenancePolicyDecision, ProvenancePolicyStanding,
     ProvenanceVerificationInput, RETAINED_SOURCE_PROVENANCE_SCHEMA_VERSION, RetainedSourceDigests,
     RetainedSourceEdition, RetainedSourceProvenanceError, RetainedSourceProvenanceRecord,
     SignatureSuite, SourceDateEvidence, StandardsTransitionSchedule, VerificationAuthorityProfile,
-    VerifiedKeyIdentity, VerifiedRetainedSourceProvenance, standards_transition_schedule,
-    verify_retained_source_provenance,
+    VerifiedKeyIdentity, VerifiedRetainedSourceProvenance, prospective_ml_dsa_87_signing_payload,
+    standards_transition_schedule, verify_provenance_bundle_key_separation,
+    verify_retained_source_provenance, verify_rfc10073_key_separation,
 };
 
 /// Domain-separated identity of the exact authenticated Rust and Alpine

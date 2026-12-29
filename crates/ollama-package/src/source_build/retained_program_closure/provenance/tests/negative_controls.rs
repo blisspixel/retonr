@@ -177,7 +177,7 @@ fn rejects_wrong_key_and_wrong_fingerprint_across_all_suites() {
 }
 
 #[test]
-fn rejects_malformed_ml_dsa_87_envelope_lengths_and_fails_closed_without_verifier() {
+fn rejects_malformed_ml_dsa_87_envelope_lengths_and_unauthenticated_signatures() {
     let valid_key = vec![0x42_u8; ML_DSA_87_PUBLIC_KEY_BYTES];
     let valid_sig = vec![0x99_u8; ML_DSA_87_SIGNATURE_BYTES];
     let record = prospective_ml_dsa_87_record(OPENPGP_PAYLOAD, &valid_key);
@@ -240,7 +240,7 @@ fn rejects_malformed_ml_dsa_87_envelope_lengths_and_fails_closed_without_verifie
                 expected_timestamp_unix: Some(record.date_evidence.unix_seconds),
             },
         ),
-        Err(RetainedSourceProvenanceError::ProspectivePqVerifierUnavailable)
+        Err(RetainedSourceProvenanceError::SignatureVerificationFailed)
     );
 }
 

@@ -1,11 +1,12 @@
 use rewrite_types::Digest;
 
 use super::{
-    DateEvidenceKind, KeyFingerprintScheme, ML_DSA_87_PUBLIC_KEY_BYTES, ML_DSA_87_SIGNATURE_BYTES,
-    ProvenancePolicyDecision, ProvenancePolicyStanding, RETAINED_SOURCE_PROVENANCE_SCHEMA_VERSION,
-    RetainedSourceDigests, RetainedSourceEdition, RetainedSourceProvenanceError,
-    RetainedSourceProvenanceRecord, SignatureSuite, SourceDateEvidence,
-    VerificationAuthorityProfile, VerifiedKeyIdentity, parse::unix_seconds_to_utc_date, sha384_hex,
+    DateEvidenceKind, KeyFingerprintScheme, ProvenancePolicyDecision, ProvenancePolicyStanding,
+    RETAINED_SOURCE_PROVENANCE_SCHEMA_VERSION, RetainedSourceDigests, RetainedSourceEdition,
+    RetainedSourceProvenanceError, RetainedSourceProvenanceRecord, SignatureSuite,
+    SourceDateEvidence, VerificationAuthorityProfile, VerifiedKeyIdentity,
+    parse::unix_seconds_to_utc_date,
+    pq_verify::{verify_native_ml_dsa_87_signature, verify_provenance_bundle_key_separation},
 };
 use crate::source_build::retained_program_closure::{
     alpine_apk, member,
@@ -99,13 +100,11 @@ impl VerifiedRetainedSourceProvenance {
 /// Offline fail-closed verifier for one algorithm-agile retained-source provenance record.
 ///
 /// Performs zero network access and grants no runtime or build authority.
-/// Historical classical suites run real offline cryptographic verification.
+/// Historical classical suites run real offline `OpenPGP` / RSA verification.
 /// Prospective FIPS 204 ML-DSA-87 records enforce strict digest, timestamp,
-/// envelope-length (2,592-byte public key, 4,627-byte signature), and SHA-384
-/// key-fingerprint checks, then fail closed with
-/// [`RetainedSourceProvenanceError::ProspectivePqVerifierUnavailable`] until a
-/// pinned FIPS 204 verifier and independently rooted upstream PQ trust anchor
-/// are admitted.
+/// envelope-length (2,592-byte public key, 4,627-byte signature), SHA-384
+/// key-fingerprint binding, and real native pure-Rust FIPS 204 ML-DSA-87
+/// cryptographic verification over the canonical provenance payload.
 ///
 /// # Errors
 ///
@@ -259,15 +258,7 @@ fn verify_prospective_ml_dsa_87(
     {
         return Err(RetainedSourceProvenanceError::TimestampTampered);
     }
-    if public_key_bytes.len() != ML_DSA_87_PUBLIC_KEY_BYTES
-        || signature_bytes.len() != ML_DSA_87_SIGNATURE_BYTES
-    {
-        return Err(RetainedSourceProvenanceError::MalformedPqEnvelope);
-    }
-    if sha384_hex(public_key_bytes) != record.key_identity.fingerprint {
-        return Err(RetainedSourceProvenanceError::TrustRootMismatch);
-    }
-    Err(RetainedSourceProvenanceError::ProspectivePqVerifierUnavailable)
+    verify_native_ml_dsa_87_signature(record, public_key_bytes, signature_bytes)
 }
 
 fn verify_immutable_source_bytes(
@@ -391,6 +382,7 @@ pub(in crate::source_build::retained_program_closure) fn build_production_histor
             alpine_apk::BUSYBOX_BUILD_DATE,
         )?,
     ];
+    verify_provenance_bundle_key_separation(&records)?;
     Ok(records)
 }
 
