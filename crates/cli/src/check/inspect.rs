@@ -67,6 +67,14 @@ impl SafeDiff {
         self.excerpt_view(context).render_text()
     }
 
+    pub(crate) fn render_text_with_context_and_color(
+        &self,
+        context: DiffContext,
+        color: bool,
+    ) -> String {
+        self.excerpt_view(context).render_text_with_color(color)
+    }
+
     pub(crate) fn excerpt_view(&self, context: DiffContext) -> excerpt::ExcerptView {
         excerpt::ExcerptView::build(self.changed, &self.raw_hunks, context)
     }
@@ -100,12 +108,14 @@ pub(crate) fn require_new_trace_path(path: &Path, command: CommandName) -> Resul
 pub(crate) fn write_diff(
     diff: &SafeDiff,
     context: DiffContext,
+    color: bool,
     target: ReportTarget,
     command: CommandName,
 ) -> Result<(), RunFailure> {
     let bytes = match context {
         DiffContext::Full => diff.render_text(),
         DiffContext::Fixed | DiffContext::Sentence => diff.render_text_with_context(context),
+        DiffContext::Inline => diff.render_text_with_context_and_color(context, color),
     }
     .into_bytes();
     match target {

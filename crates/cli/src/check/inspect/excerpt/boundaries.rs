@@ -44,13 +44,8 @@ pub(super) fn align_changed_span(
     let min_len = source.len().min(output.len());
     if common_prefix + common_suffix > min_len {
         let overlap = common_prefix + common_suffix - min_len;
-        let overlap_slice = &source[common_prefix - overlap..common_prefix];
-        let delta = if source.len() >= output.len() {
-            &source[min_len - common_suffix..source.len() - common_suffix]
-        } else {
-            &output[min_len - common_suffix..output.len() - common_suffix]
-        };
-        if is_ambiguous_repeat(overlap_slice, delta) {
+        let overlap_start = common_prefix - overlap;
+        if is_ambiguous_repeat(source, overlap_start..common_prefix) {
             return Err(FallbackReason::AmbiguousAlignment);
         }
     }
@@ -144,26 +139,27 @@ pub(crate) fn is_combining_mark(ch: char) -> bool {
     )
 }
 
-fn is_ambiguous_repeat(overlap_slice: &str, delta: &str) -> bool {
-    overlap_slice.chars().count() >= LONG_REPEAT_AMBIGUITY_CHARS
-        || has_word_boundary(overlap_slice)
-        || has_word_boundary(delta)
-}
-
-fn has_word_boundary(text: &str) -> bool {
-    let mut saw_space = false;
-    let mut saw_non_space = false;
-    for ch in text.chars() {
-        if ch.is_whitespace() {
-            saw_space = true;
-        } else {
-            saw_non_space = true;
-        }
-        if saw_space && saw_non_space {
-            return true;
-        }
+fn is_ambiguous_repeat(line: &str, overlap: Range<usize>) -> bool {
+    let overlap_slice = &line[overlap.clone()];
+    if overlap_slice.chars().all(char::is_whitespace) {
+        return false;
     }
-    false
+    if overlap_slice.chars().count() >= LONG_REPEAT_AMBIGUITY_CHARS {
+        return true;
+    }
+    let trim_left = overlap_slice.len() - overlap_slice.trim_start().len();
+    let trim_right = overlap_slice.trim_end().len();
+    let core_start = overlap.start + trim_left;
+    let core_end = overlap.start + trim_right;
+    let left_is_boundary = line[..core_start]
+        .chars()
+        .next_back()
+        .is_none_or(|ch| !ch.is_alphanumeric() && !is_combining_mark(ch));
+    let right_is_boundary = line[core_end..]
+        .chars()
+        .next()
+        .is_none_or(|ch| !ch.is_alphanumeric() && !is_combining_mark(ch));
+    left_is_boundary && right_is_boundary
 }
 
 fn common_prefix_bytes(left: &str, right: &str) -> usize {
@@ -422,7 +418,7 @@ fn snap_word_end_right(text: &str, end: usize, max_expand: usize) -> usize {
     end
 }
 
-fn snap_cluster_start(text: &str, mut offset: usize) -> usize {
+pub(super) fn snap_cluster_start(text: &str, mut offset: usize) -> usize {
     while offset > 0 && !text.is_char_boundary(offset) {
         offset -= 1;
     }
@@ -440,7 +436,7 @@ fn snap_cluster_start(text: &str, mut offset: usize) -> usize {
     offset
 }
 
-fn snap_cluster_end(text: &str, mut offset: usize) -> usize {
+pub(super) fn snap_cluster_end(text: &str, mut offset: usize) -> usize {
     while offset < text.len() && !text.is_char_boundary(offset) {
         offset += 1;
     }

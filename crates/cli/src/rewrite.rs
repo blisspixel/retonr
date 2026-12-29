@@ -175,9 +175,14 @@ fn publish_rewrite(
     )
     .map_err(|_| RunFailure::operational(CommandName::Rewrite))?;
     if request.inspection.diff {
+        let diff_color = crate::presentation::color_enabled(
+            request.report.color,
+            crate::presentation::stderr_is_terminal(),
+        );
         inspect::write_diff(
             &inspect::SafeDiff::compare(source, &result.output),
             request.inspection.diff_context,
+            diff_color,
             crate::check::ReportTarget::Diagnostic,
             CommandName::Rewrite,
         )?;

@@ -40,7 +40,12 @@ fn full_context_matches_legacy_render_text_byte_for_byte() {
 fn unchanged_documents_stay_identical_across_all_context_modes() {
     let source = long_paragraph("weekly");
     let diff = SafeDiff::compare(source.as_bytes(), source.as_bytes());
-    for mode in [DiffContext::Full, DiffContext::Fixed, DiffContext::Sentence] {
+    for mode in [
+        DiffContext::Full,
+        DiffContext::Fixed,
+        DiffContext::Sentence,
+        DiffContext::Inline,
+    ] {
         assert_eq!(
             diff.render_text_with_context(mode),
             "no diff: the original was kept\n"
@@ -97,7 +102,12 @@ fn terminal_escaping_is_identical_across_all_modes_and_strips_raw_controls() {
         "\\e[31mprimary\\u{202e}valve\\t\\u{e0001}"
     );
 
-    for mode in [DiffContext::Full, DiffContext::Fixed, DiffContext::Sentence] {
+    for mode in [
+        DiffContext::Full,
+        DiffContext::Fixed,
+        DiffContext::Sentence,
+        DiffContext::Inline,
+    ] {
         let view = diff.excerpt_view(mode);
         let rendered = view.render_text();
         assert!(
@@ -119,7 +129,11 @@ fn combining_marks_are_never_split_at_edit_or_excerpt_boundaries() {
     let output = format!("{prefix}near cafe and re\u{0301}sume\u{0301} menu{suffix}");
 
     let diff = SafeDiff::compare(source.as_bytes(), output.as_bytes());
-    for mode in [DiffContext::Fixed, DiffContext::Sentence] {
+    for mode in [
+        DiffContext::Fixed,
+        DiffContext::Sentence,
+        DiffContext::Inline,
+    ] {
         let view = diff.excerpt_view(mode);
         let hunk = &view.hunks[0];
         assert!(
@@ -207,7 +221,11 @@ fn ambiguous_repeated_substring_alignment_falls_back_to_whole_line() {
     let output = format!("{prefix}{repeated}{suffix}");
 
     let diff = SafeDiff::compare(source.as_bytes(), output.as_bytes());
-    for mode in [DiffContext::Fixed, DiffContext::Sentence] {
+    for mode in [
+        DiffContext::Fixed,
+        DiffContext::Sentence,
+        DiffContext::Inline,
+    ] {
         let view = diff.excerpt_view(mode);
         assert_eq!(view.hunks[0].applied_view, DiffContext::Full);
         assert_eq!(
@@ -241,7 +259,11 @@ fn insert_delete_and_short_lines_fall_back_safely_without_losing_edits() {
     );
 
     let short_diff = SafeDiff::compare(b"Hello world.\n", b"Hello, world!\n");
-    for mode in [DiffContext::Fixed, DiffContext::Sentence] {
+    for mode in [
+        DiffContext::Fixed,
+        DiffContext::Sentence,
+        DiffContext::Inline,
+    ] {
         let view = short_diff.excerpt_view(mode);
         assert_eq!(view.hunks[0].applied_view, DiffContext::Full);
         assert!(matches!(

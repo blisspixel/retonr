@@ -5,7 +5,7 @@ use serde::Deserialize;
 use crate::{
     check::inspect::{
         DiffContext, SafeDiff,
-        excerpt::{ExcerptHunk, is_combining_mark},
+        excerpt::{ExcerptHunk, is_combining_mark, reconstruct_output, reconstruct_source},
     },
     render::{contains_multiline_terminal_effect, escape_for_display},
 };
@@ -212,12 +212,89 @@ fn thirty_synthetic_paragraphs_meet_corpus_and_phenomenon_requirements() {
     assert_eq!(touch_up_count, 6);
 }
 
+fn verify_inline_hunk(fixture: &ParagraphFixture, hunk: &ExcerptHunk) {
+    let segments = hunk
+        .inline_segments
+        .as_deref()
+        .expect("inline mode must populate segments");
+    assert_eq!(
+        reconstruct_source(segments),
+        hunk.source_excerpt,
+        "{}: inline source reconstruction mismatch",
+        fixture.id
+    );
+    assert_eq!(
+        reconstruct_output(segments),
+        hunk.output_excerpt,
+        "{}: inline output reconstruction mismatch",
+        fixture.id
+    );
+    assert_eq!(
+        hunk.anchors.len(),
+        1,
+        "{}: single-edit fixture must emit exactly 1 word anchor",
+        fixture.id
+    );
+    if fixture.edit_kind != "touch_up_punctuation" {
+        assert_eq!(
+            hunk.anchors[0].source_word,
+            escape_for_display(&fixture.edited_source_text),
+            "{}: source word anchor must cover full edited word",
+            fixture.id
+        );
+        assert_eq!(
+            hunk.anchors[0].output_word,
+            escape_for_display(&fixture.edited_candidate_text),
+            "{}: output word anchor must cover full edited word",
+            fixture.id
+        );
+    }
+}
+
+fn evaluate_excerpt_arm(
+    fixture: &ParagraphFixture,
+    diff: &SafeDiff,
+    mode: DiffContext,
+    full_len: usize,
+    metrics: &mut ArmMetrics,
+) {
+    let view = diff.excerpt_view(mode);
+    assert_eq!(view.hunks.len(), 1, "{}", fixture.id);
+    let hunk = &view.hunks[0];
+    assert_eq!(
+        hunk.applied_view, mode,
+        "{} unexpectedly fell back in {mode:?}: {:?}",
+        fixture.id, hunk.fallback
+    );
+    verify_hunk_invariants(fixture, hunk, mode);
+    if mode == DiffContext::Inline {
+        verify_inline_hunk(fixture, hunk);
+    }
+
+    let rendered = view.render_text();
+    assert!(!contains_multiline_terminal_effect(&rendered));
+    let rendered_len = rendered.chars().count();
+    metrics.rendered_chars.push(rendered_len);
+
+    let covered = hunk
+        .source_excerpt
+        .contains(&escape_for_display(&fixture.required_context_source));
+    if covered {
+        metrics.context_covered += 1;
+        metrics.expanded_chars.push(rendered_len);
+    } else {
+        // Count full-line expansion in total characters read when required context is missing.
+        metrics.expanded_chars.push(rendered_len + full_len);
+    }
+}
+
 #[test]
 fn offline_three_arm_comparison_achieves_ten_x_reduction_and_preserves_context() {
     let corpus = load_corpus();
     let mut full_metrics = ArmMetrics::default();
     let mut fixed_metrics = ArmMetrics::default();
     let mut sentence_metrics = ArmMetrics::default();
+    let mut inline_metrics = ArmMetrics::default();
 
     for fixture in &corpus.fixtures {
         let diff = SafeDiff::compare(fixture.source.as_bytes(), fixture.candidate.as_bytes());
@@ -232,37 +309,18 @@ fn offline_three_arm_comparison_achieves_ten_x_reduction_and_preserves_context()
         for (mode, metrics) in [
             (DiffContext::Fixed, &mut fixed_metrics),
             (DiffContext::Sentence, &mut sentence_metrics),
+            (DiffContext::Inline, &mut inline_metrics),
         ] {
-            let view = diff.excerpt_view(mode);
-            assert_eq!(view.hunks.len(), 1, "{}", fixture.id);
-            let hunk = &view.hunks[0];
-            assert_eq!(
-                hunk.applied_view, mode,
-                "{} unexpectedly fell back in {mode:?}: {:?}",
-                fixture.id, hunk.fallback
-            );
-            verify_hunk_invariants(fixture, hunk, mode);
-
-            let rendered = view.render_text();
-            assert!(!contains_multiline_terminal_effect(&rendered));
-            let rendered_len = rendered.chars().count();
-            metrics.rendered_chars.push(rendered_len);
-
-            let covered = hunk
-                .source_excerpt
-                .contains(&escape_for_display(&fixture.required_context_source));
-            if covered {
-                metrics.context_covered += 1;
-                metrics.expanded_chars.push(rendered_len);
-            } else {
-                // Count full-line expansion in total characters read when required context is missing.
-                metrics.expanded_chars.push(rendered_len + full_len);
-            }
+            evaluate_excerpt_arm(fixture, &diff, mode, full_len, metrics);
         }
 
-        // Unchanged control for every paragraph stays identical across all three arms.
         let unchanged = SafeDiff::compare(fixture.source.as_bytes(), fixture.source.as_bytes());
-        for mode in [DiffContext::Full, DiffContext::Fixed, DiffContext::Sentence] {
+        for mode in [
+            DiffContext::Full,
+            DiffContext::Fixed,
+            DiffContext::Sentence,
+            DiffContext::Inline,
+        ] {
             assert_eq!(
                 unchanged.render_text_with_context(mode),
                 "no diff: the original was kept\n"
@@ -273,38 +331,25 @@ fn offline_three_arm_comparison_achieves_ten_x_reduction_and_preserves_context()
     let full_median = median_usize(&full_metrics.rendered_chars);
     let fixed_median = median_usize(&fixed_metrics.rendered_chars);
     let sentence_median = median_usize(&sentence_metrics.rendered_chars);
+    let inline_median = median_usize(&inline_metrics.rendered_chars);
     let fixed_expanded_median = median_usize(&fixed_metrics.expanded_chars);
     let sentence_expanded_median = median_usize(&sentence_metrics.expanded_chars);
+    let inline_expanded_median = median_usize(&inline_metrics.expanded_chars);
 
-    // Target >= 10x fewer median displayed characters than full lines in both excerpt arms.
-    assert!(
-        full_median >= fixed_median * 10,
-        "fixed median {fixed_median} did not achieve 10x reduction vs full median {full_median}"
-    );
-    assert!(
-        full_median >= sentence_median * 10,
-        "sentence median {sentence_median} did not achieve 10x reduction vs full median {full_median}"
-    );
-
-    // Sentence + neighbor context covers all 30 marked required-context spans without expansion,
-    // whereas fixed-width excerpts miss distant pronoun antecedents, full quotes, or exceptions.
-    assert_eq!(
-        sentence_metrics.context_covered, 30,
-        "sentence mode must cover all 30 marked explanatory contexts"
-    );
-    assert!(
-        fixed_metrics.context_covered < sentence_metrics.context_covered,
-        "fixed mode should miss at least some distant pronoun/exception contexts ({} vs {})",
-        fixed_metrics.context_covered,
-        sentence_metrics.context_covered
-    );
+    assert!(full_median >= fixed_median * 10);
+    assert!(full_median >= sentence_median * 10);
+    assert!(full_median >= inline_median * 10);
+    assert!(inline_median < sentence_median);
     assert_eq!(full_median, 15_072);
     assert_eq!(fixed_median, 699);
     assert_eq!(sentence_median, 1_203);
+    assert_eq!(inline_median, 785);
     assert_eq!(fixed_metrics.context_covered, 1);
     assert_eq!(sentence_metrics.context_covered, 30);
+    assert_eq!(inline_metrics.context_covered, 30);
     assert_eq!(fixed_expanded_median, 15_138);
     assert_eq!(sentence_expanded_median, sentence_median);
+    assert_eq!(inline_expanded_median, inline_median);
     assert_eq!(full_metrics.rendered_chars.iter().sum::<usize>(), 448_804);
     assert_eq!(fixed_metrics.rendered_chars.iter().sum::<usize>(), 20_116);
     assert_eq!(
@@ -316,4 +361,8 @@ fn offline_three_arm_comparison_achieves_ten_x_reduction_and_preserves_context()
         sentence_metrics.expanded_chars.iter().sum::<usize>(),
         34_672
     );
+    let inline_total: usize = inline_metrics.rendered_chars.iter().sum();
+    let inline_expanded_total: usize = inline_metrics.expanded_chars.iter().sum();
+    assert_eq!(inline_total, 22_839);
+    assert_eq!(inline_expanded_total, inline_total);
 }

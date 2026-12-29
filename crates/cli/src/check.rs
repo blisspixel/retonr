@@ -282,9 +282,14 @@ fn publish_check(
     )
     .map_err(|_| RunFailure::operational(CommandName::Check))?;
     if let Some(diff_source) = source_for_diff {
+        let diff_color = crate::presentation::color_enabled(
+            request.report.color,
+            crate::presentation::stderr_is_terminal(),
+        );
         inspect::write_diff(
             &inspect::SafeDiff::compare(diff_source, &result.output),
             request.inspection.diff_context,
+            diff_color,
             ReportTarget::Diagnostic,
             CommandName::Check,
         )?;

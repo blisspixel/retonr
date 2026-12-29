@@ -7,15 +7,25 @@ use std::{fmt::Write as _, ops::Range};
 
 use crate::render::escape_for_display;
 
+mod anchor;
 mod boundaries;
 #[cfg(test)]
 mod comparison_tests;
+mod inline;
+#[cfg(test)]
+mod negative_controls_tests;
 #[cfg(test)]
 mod tests;
 
 #[cfg(test)]
+pub(crate) use anchor::AnchorKind;
+pub(crate) use anchor::{InlineSegment, WordAnchor};
+use anchor::{build_inline_plan, contains_inline_marker_syntax};
+#[cfg(test)]
 pub(crate) use boundaries::is_combining_mark;
 use boundaries::{AlignedWindow, align_changed_span, fixed_window, sentence_window};
+#[cfg(test)]
+pub(crate) use inline::{reconstruct_output, reconstruct_source};
 
 /// Do not replace a prefix or suffix this short with an omission marker.
 const MIN_OMISSION_CHARS: usize = 32;
@@ -30,6 +40,8 @@ pub(crate) enum DiffContext {
     Fixed,
     /// Enclosing sentence and one immediate neighboring sentence on each available side.
     Sentence,
+    /// Enclosing sentence and immediate neighbors with non-color-only inline word anchors.
+    Inline,
 }
 
 impl DiffContext {
@@ -40,6 +52,7 @@ impl DiffContext {
             Self::Full => "full",
             Self::Fixed => "fixed",
             Self::Sentence => "sentence",
+            Self::Inline => "inline",
         }
     }
 }
@@ -55,6 +68,8 @@ pub(crate) enum FallbackReason {
     AmbiguousAlignment,
     /// Sentence, quotation, or bracket boundaries are uncertain.
     UncertainBoundary,
+    /// Excerpt prose already contains literal inline delimiter syntax (`[-`, `-]`, `{+`, `+}`).
+    MarkerCollision,
 }
 
 impl FallbackReason {
@@ -66,6 +81,7 @@ impl FallbackReason {
             Self::ShortOrNoSavings => "short_line",
             Self::AmbiguousAlignment => "ambiguous_alignment",
             Self::UncertainBoundary => "uncertain_boundary",
+            Self::MarkerCollision => "marker_collision",
         }
     }
 }
@@ -84,7 +100,7 @@ pub(crate) struct CharSpan {
 }
 
 impl CharSpan {
-    fn from_byte_range(line: &str, range: Range<usize>) -> Self {
+    pub(super) fn from_byte_range(line: &str, range: Range<usize>) -> Self {
         let total_chars = line.chars().count();
         let prefix_chars = line[..range.start].chars().count();
         let span_chars = line[range.start..range.end].chars().count();
@@ -105,14 +121,14 @@ impl CharSpan {
         }
     }
 
-    fn format_window(self) -> String {
+    pub(super) fn format_window(self) -> String {
         if self.total_chars == 0 {
             return "0-0/0".to_owned();
         }
         format!("{}-{}/{}", self.start_col, self.end_col, self.total_chars)
     }
 
-    fn format_edit(self) -> String {
+    pub(super) fn format_edit(self) -> String {
         if self.zero_width {
             format!("at:{}", self.start_col)
         } else {
@@ -149,6 +165,8 @@ pub(crate) struct ExcerptHunk {
     pub(crate) output_excerpt: String,
     pub(crate) full_source: String,
     pub(crate) full_output: String,
+    pub(crate) anchors: Vec<WordAnchor>,
+    pub(crate) inline_segments: Option<Vec<InlineSegment>>,
 }
 
 /// Structured display-only excerpt view for a `SafeDiff`.
@@ -184,6 +202,17 @@ impl ExcerptView {
     /// output contract byte for byte.
     #[must_use]
     pub(crate) fn render_text(&self) -> String {
+        self.render_text_with_color(false)
+    }
+
+    /// Renders this view as terminal-safe text with optional additive ANSI styling.
+    ///
+    /// `DiffContext::Full`, `DiffContext::Fixed`, and `DiffContext::Sentence`
+    /// always emit plain escaped text. `DiffContext::Inline` always emits
+    /// non-color-only `[-...-]` / `{+...+}` markers and adds SGR styling only
+    /// when `color` is true.
+    #[must_use]
+    pub(crate) fn render_text_with_color(&self, color: bool) -> String {
         if !self.changed {
             return "no diff: the original was kept\n".to_owned();
         }
@@ -208,7 +237,11 @@ impl ExcerptView {
             self.hunks.len()
         );
         for hunk in &self.hunks {
-            render_contextual_hunk(&mut text, hunk);
+            if self.requested == DiffContext::Inline {
+                inline::render_inline_hunk(&mut text, hunk, color);
+            } else {
+                render_contextual_hunk(&mut text, hunk);
+            }
         }
         text
     }
@@ -262,7 +295,11 @@ fn render_contextual_hunk(text: &mut String, hunk: &ExcerptHunk) {
     let _ = writeln!(text, " source={source_rendered} output={output_rendered}");
 }
 
-fn format_with_omissions(excerpt: &str, prefix_omitted: usize, suffix_omitted: usize) -> String {
+pub(super) fn format_with_omissions(
+    excerpt: &str,
+    prefix_omitted: usize,
+    suffix_omitted: usize,
+) -> String {
     let mut rendered = String::with_capacity(excerpt.len() + 64);
     if prefix_omitted > 0 {
         let _ = write!(rendered, "[...{prefix_omitted} chars omitted...] ");
@@ -284,7 +321,7 @@ fn build_hunk(raw: &RawHunk, mode: DiffContext) -> ExcerptHunk {
         .as_deref()
         .map_or_else(String::new, escape_for_display);
     if mode == DiffContext::Full {
-        return full_hunk(raw, None, None, None, full_source, full_output);
+        return full_hunk(raw, None, None, None, Vec::new(), full_source, full_output);
     }
     let (Some(source), Some(output)) = (raw.source.as_deref(), raw.output.as_deref()) else {
         return full_hunk(
@@ -292,6 +329,7 @@ fn build_hunk(raw: &RawHunk, mode: DiffContext) -> ExcerptHunk {
             Some(FallbackReason::UnpairedHunk),
             None,
             None,
+            Vec::new(),
             full_source,
             full_output,
         );
@@ -299,24 +337,35 @@ fn build_hunk(raw: &RawHunk, mode: DiffContext) -> ExcerptHunk {
     let alignment = match align_changed_span(source, output) {
         Ok(aligned) => aligned,
         Err(reason) => {
-            return full_hunk(raw, Some(reason), None, None, full_source, full_output);
+            return full_hunk(
+                raw,
+                Some(reason),
+                None,
+                None,
+                Vec::new(),
+                full_source,
+                full_output,
+            );
         }
     };
     let source_edit = CharSpan::from_byte_range(source, alignment.source_edit.clone());
     let output_edit = CharSpan::from_byte_range(output, alignment.output_edit.clone());
     let window = match mode {
         DiffContext::Fixed => Ok(fixed_window(source, output, &alignment)),
-        DiffContext::Sentence => sentence_window(source, output, &alignment),
+        DiffContext::Sentence | DiffContext::Inline => sentence_window(source, output, &alignment),
         DiffContext::Full => unreachable!("handled above"),
     };
     let window = match window {
         Ok(window) => window,
         Err(reason) => {
+            let fallback_anchors =
+                build_inline_plan(source, output, 0, source.len(), output.len()).anchors;
             return full_hunk(
                 raw,
                 Some(reason),
                 Some(source_edit),
                 Some(output_edit),
+                fallback_anchors,
                 full_source,
                 full_output,
             );
@@ -363,19 +412,38 @@ fn materialize_window(
         omitted_suffix_chars = 0;
     }
     if omitted_prefix_chars == 0 && omitted_suffix_chars == 0 {
+        let fallback_anchors =
+            build_inline_plan(source, output, 0, source.len(), output.len()).anchors;
         return full_hunk(
             raw,
             Some(FallbackReason::ShortOrNoSavings),
             Some(source_edit),
             Some(output_edit),
+            fallback_anchors,
             full_source,
             full_output,
         );
     }
     let source_end = source.len() - suffix;
     let output_end = output.len() - suffix;
+    let plan = build_inline_plan(source, output, start, source_end, output_end);
+    if mode == DiffContext::Inline
+        && (contains_inline_marker_syntax(&source[start..source_end])
+            || contains_inline_marker_syntax(&output[start..output_end]))
+    {
+        return full_hunk(
+            raw,
+            Some(FallbackReason::MarkerCollision),
+            Some(source_edit),
+            Some(output_edit),
+            plan.anchors,
+            full_source,
+            full_output,
+        );
+    }
     let source_excerpt = escape_for_display(&source[start..source_end]);
     let output_excerpt = escape_for_display(&output[start..output_end]);
+    let inline_segments = (mode == DiffContext::Inline).then_some(plan.segments);
     ExcerptHunk {
         kind: raw.kind,
         source_line: raw.source_line.clone(),
@@ -392,6 +460,8 @@ fn materialize_window(
         output_excerpt,
         full_source,
         full_output,
+        anchors: plan.anchors,
+        inline_segments,
     }
 }
 
@@ -400,6 +470,7 @@ fn full_hunk(
     fallback: Option<FallbackReason>,
     source_edit: Option<CharSpan>,
     output_edit: Option<CharSpan>,
+    anchors: Vec<WordAnchor>,
     full_source: String,
     full_output: String,
 ) -> ExcerptHunk {
@@ -427,5 +498,7 @@ fn full_hunk(
         output_excerpt: full_output.clone(),
         full_source,
         full_output,
+        anchors,
+        inline_segments: None,
     }
 }
