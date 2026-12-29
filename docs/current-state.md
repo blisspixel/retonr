@@ -58,6 +58,7 @@ cargo run --locked -p retonr-cli -- doctor
 cargo run --locked -p retonr-cli -- model --help
 cargo run --locked -p rewrite-eval -- crates/eval/fixtures/core.json
 cargo run --locked -p rewrite-eval -- --meaning-check
+cargo run --locked -p rewrite-eval -- --scope-check
 cargo run --locked -p rewrite-eval -- --lint-corpus crates/eval/fixtures/editorial_slop_v1.json
 cargo run --locked -p rewrite-eval -- --lint-writing-samples crates/eval/fixtures/writing_samples/licensed_pre_ai_human_v1.json
 cargo run --locked -p rewrite-eval -- --lint-controls manifest.json --controls-dir controls/
@@ -79,17 +80,35 @@ without changing model or runtime qualification status:
   corpora yields 2 punctuation/emoji-only rewrites, 17 `protected_value_changed`
   abstentions, and 40 `semantic_uncertain` abstentions locating all 90 word changes
   with zero truncations.
-- **Scope regression fixtures** ([#202](https://github.com/blisspixel/retonr/issues/202)).
-  Run `cargo test --locked -p rewrite-engine scope_moves` offline. Ten
-  two-clause examples move `only`, `unless`, `except`, `at least` or
-  `no later than` between actions while keeping every word. Two actors and
-  five times per example give 100 paired cases. Literal touch-up abstains on
-  all 100 moves with `SemanticUncertain` and accepts all 100 controls that
-  add just a final period. A test-only check of which clause contains the
-  marker agrees on this fixed grammar. The literal token order already
-  distinguishes these pairs. These related cases do not measure accuracy
-  on general prose, show a benefit from a new gate or replace independent
-  human review of the answer keys.
+- **Scope regression fixtures and offline counterfactual scope harness**
+  ([#202](https://github.com/blisspixel/retonr/issues/202)).
+  Run `cargo test --locked -p rewrite-engine scope_moves` or
+  `cargo run --locked -p rewrite-eval -- --scope-check` offline. Ten
+  two-clause templates move `only`, `unless`, `except`, `at least`, or
+  `no later than` between actions while keeping every word, carrying
+  structured `(actor, action, time)` answer keys, pre-scoring second-reader
+  ambiguity exclusion, and a fixture-level development/holdout split
+  (5 development, 5 holdout; 1 per family) applied before expanding two actors
+  and five times into 100 paired probes (200 decisions: 100 meaning-changing
+  scope moves and 100 harmless final-period copy controls). On these 100
+  paired probes, literal touch-up (`RewriteMode::Literal`) records 0 harmful
+  auto-accepts, 0 harmless edits blocked, and 100 `SemanticUncertain`
+  abstentions on scope moves; non-literal bag-level `check_meaning_invariants`
+  paired with `NaiveSurfaceSimilarityDecoyEvaluator` records 100/100 harmful
+  auto-accepts across all 5 families because every protected word survives; an
+  observation-only clause-local anchor probe (`authority: "observation_only"`,
+  0 authority violations) records 0 harmful auto-accepts and 0 harmless edits
+  blocked, flags the single-clause `"Only Ana may cancel after noon"` shift,
+  and returns `unanchored_or_out_of_grammar` outside its narrow tracked
+  grammar; and a trivial always-review baseline is explicitly rejected for
+  blocking 100/100 harmless edits. Counting each qualifier family once yields
+  a 45.07% one-sided 95% upper bound (`n = 5`, `insufficient_evidence`;
+  25.89% across `n = 10` underlying fixtures, `insufficient_evidence`). Output
+  is content-free and bit-identical across `--workers 1` and `--workers 4`.
+  These related templates test leverage per authored fixture rather than a
+  tenfold quality claim, do not measure accuracy on general prose, do not
+  promote a new production gate, and do not replace independent human
+  second-reader review of the answer keys.
 - **Optional contextual diff excerpts for long unwrapped lines**
   ([#204](https://github.com/blisspixel/retonr/issues/204)).
   `retonr check --diff` and `retonr rewrite --diff` preserve their default
