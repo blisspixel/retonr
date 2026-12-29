@@ -14,6 +14,8 @@ pub(crate) enum DiffContextArg {
     Fixed,
     /// Enclosing sentence and one immediate neighboring sentence on each side.
     Sentence,
+    /// Enclosing sentence and immediate neighbors with inline non-color word markers.
+    Inline,
 }
 
 impl From<DiffContextArg> for crate::check::inspect::DiffContext {
@@ -22,6 +24,7 @@ impl From<DiffContextArg> for crate::check::inspect::DiffContext {
             DiffContextArg::Full => Self::Full,
             DiffContextArg::Fixed => Self::Fixed,
             DiffContextArg::Sentence => Self::Sentence,
+            DiffContextArg::Inline => Self::Inline,
         }
     }
 }
@@ -165,7 +168,7 @@ pub(crate) enum Command {
         #[arg(
             long = "diff-context",
             value_enum,
-            value_name = "full|fixed|sentence",
+            value_name = "full|fixed|sentence|inline",
             requires = "diff"
         )]
         diff_context: Option<DiffContextArg>,
@@ -235,7 +238,7 @@ pub(crate) enum Command {
         #[arg(
             long = "diff-context",
             value_enum,
-            value_name = "full|fixed|sentence",
+            value_name = "full|fixed|sentence|inline",
             requires = "diff"
         )]
         diff_context: Option<DiffContextArg>,
