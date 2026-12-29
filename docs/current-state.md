@@ -184,14 +184,21 @@ without changing model or runtime qualification status:
   wrong source bytes, wrong `sha256`/`sha384`/`sha512` digests, wrong keys or
   fingerprints, malformed or truncated FIPS 204 ML-DSA-87 envelopes (enforcing
   exact 2,592-byte public keys and 4,627-byte signatures), missing or unknown
-  suites/profiles, noncanonical JSON, and tampered timestamps. Official upstream
-  Rust (`static.rust-lang.org`) and Alpine (`alpinelinux.org`) release channels do
-  not yet publish FIPS 204 ML-DSA-87 signatures for these retained inputs, and no
-  FIPS 204 cryptographic verifier crate or independently rooted PQ trust anchor is
-  admitted yet, so prospective ML-DSA-87 cryptographic verification fails closed
-  (`ProspectivePqVerifierUnavailable`) without invented cryptography or fabricated
-  keys. Local-only runtime isolation and empty production approval roots remain
-  unchanged.
+  suites/profiles, noncanonical JSON, and tampered timestamps. Prospective
+  FIPS 204 ML-DSA-87 verification now runs natively offline in pure Rust via
+  `fips204` (`0.5.2`, `ml-dsa-87` feature only, `fips_validation_claimed: false`)
+  over the canonical provenance payload (`prospective_ml_dsa_87_signing_payload`
+  with fixed context `ML_DSA_87_SIGNING_CONTEXT`), rejecting single-bit
+  signature flips, payload/metadata tampering, wrong public keys, and zero-`rho`
+  keys, and `verify_rfc10073_key_separation` /
+  `verify_provenance_bundle_key_separation` enforce RFC 10073 section 9.3 key
+  separation across classical and PQ suites and distinct roles (rejecting reused
+  key IDs, fingerprints, raw key material, and shared 32-byte key / `rho`
+  prefixes). Official upstream Rust (`static.rust-lang.org`) and Alpine
+  (`alpinelinux.org`) release channels do not yet publish independently rooted
+  FIPS 204 ML-DSA-87 signatures for these retained inputs, so #200 remains open
+  for upstream PQ release signing adoption. Local-only runtime isolation and
+  empty production approval roots remain unchanged.
 
 Schema 20 adds `generation_activation_decisions` and the single-slot
 `active_generation_bindings` table to `rewrite-model-store`, with atomic

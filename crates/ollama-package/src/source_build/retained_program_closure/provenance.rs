@@ -13,11 +13,17 @@ use sha2::{Digest as _, Sha256, Sha384, Sha512};
 use thiserror::Error;
 
 mod parse;
+mod pq_verify;
 mod verify;
 
 #[cfg(test)]
 mod tests;
 
+pub use pq_verify::{
+    KeySeparationEntry, ML_DSA_87_RHO_PREFIX_BYTES, ML_DSA_87_SIGNING_CONTEXT,
+    prospective_ml_dsa_87_signing_payload, verify_provenance_bundle_key_separation,
+    verify_rfc10073_key_separation,
+};
 pub use verify::{
     AlpinePublicKeyMaterial, ProvenanceVerificationInput, VerifiedRetainedSourceProvenance,
     verify_retained_source_provenance,
@@ -69,6 +75,10 @@ pub struct StandardsTransitionSchedule {
     pub ml_dsa_87_signature_bytes: usize,
     /// CNSA 2.0 minimum transport protocol (`"TLS 1.3"`).
     pub minimum_transport_protocol: &'static str,
+    /// Whether this offline build includes native pure-Rust FIPS 204 ML-DSA-87 verification.
+    pub native_ml_dsa_87_verifier_available: bool,
+    /// Explicit non-claim: this pure-Rust verifier is not a NIST FIPS 140-3 validated module.
+    pub fips_validation_claimed: bool,
     /// Whether official retained Rust/Alpine release channels publish FIPS 204 ML-DSA-87 signatures.
     pub upstream_pq_source_signing_available: bool,
 }
@@ -85,6 +95,8 @@ pub const fn standards_transition_schedule() -> StandardsTransitionSchedule {
         ml_dsa_87_public_key_bytes: ML_DSA_87_PUBLIC_KEY_BYTES,
         ml_dsa_87_signature_bytes: ML_DSA_87_SIGNATURE_BYTES,
         minimum_transport_protocol: CNSA_2_0_MINIMUM_TRANSPORT_PROTOCOL,
+        native_ml_dsa_87_verifier_available: true,
+        fips_validation_claimed: false,
         upstream_pq_source_signing_available: false,
     }
 }
@@ -98,6 +110,7 @@ pub enum SignatureSuite {
     /// Historical Alpine APK v2 embedded RSA PKCS#1 v1.5 / SHA-1 signature (classical).
     RsaPkcs1Sha1AlpineHistorical,
     /// Prospective NIST FIPS 204 ML-DSA-87 post-quantum signature (CNSA 2.0).
+    #[serde(rename = "ml_dsa_87_fips204_prospective")]
     MlDsa87Fips204Prospective,
 }
 
@@ -219,6 +232,7 @@ pub enum KeyFingerprintScheme {
     /// Canonical DER `SubjectPublicKeyInfo` SHA-256 digest (64 lowercase hex characters).
     SpkiDerSha256,
     /// Raw 2,592-byte FIPS 204 ML-DSA-87 public key SHA-384 digest (96 lowercase hex characters).
+    #[serde(rename = "ml_dsa_87_raw_sha384")]
     MlDsa87RawSha384,
 }
 
@@ -406,6 +420,8 @@ pub struct ProvenancePolicyDecision {
     pub compliance_standing: ProvenancePolicyStanding,
     /// Whether the record satisfies CNSA 2.0 post-quantum signing requirements.
     pub post_quantum_compliant: bool,
+    /// Explicit non-claim: FIPS 140-3 module validation is never claimed.
+    pub fips_validation_claimed: bool,
     /// Cutoff date before which independently rooted PQ trust renewal is required (`None` if PQ).
     pub renewal_required_before: Option<&'static str>,
 }
@@ -453,9 +469,10 @@ pub enum RetainedSourceProvenanceError {
     /// Prospective FIPS 204 ML-DSA-87 public key or signature envelope length is malformed.
     #[error("prospective ML-DSA-87 key or signature envelope length is malformed")]
     MalformedPqEnvelope,
-    /// Prospective ML-DSA-87 cryptographic verification cannot run because no pinned
-    /// FIPS 204 cryptographic verifier and independently rooted upstream PQ trust
-    /// anchor are admitted in this offline build.
+    /// RFC 10073 section 9.3 key separation was violated across suites or distinct roles.
+    #[error("retained-source provenance violated RFC 10073 section 9.3 key separation")]
+    KeySeparationViolation,
+    /// Reserved variant when a build lacks a prospective PQ verifier.
     #[error("prospective ML-DSA-87 cryptographic verifier is unavailable in this build")]
     ProspectivePqVerifierUnavailable,
 }
@@ -537,6 +554,7 @@ impl RetainedSourceProvenanceRecord {
                 self.compliance_standing,
                 ProvenancePolicyStanding::ProspectivePqCompliant
             ),
+            fips_validation_claimed: false,
             renewal_required_before: match self.compliance_standing {
                 ProvenancePolicyStanding::HistoricalClassicalAcceptedNotPq => {
                     Some(CNSA_2_0_LEGACY_RETIREMENT_DATE)

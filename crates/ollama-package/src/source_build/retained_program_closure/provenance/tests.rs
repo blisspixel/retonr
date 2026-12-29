@@ -18,6 +18,7 @@ use super::{
 use crate::source_build::retained_program_closure::{alpine_apk, signature};
 
 mod negative_controls;
+mod pq_native;
 
 pub(super) const OPENPGP_KEY: &[u8] = include_bytes!("../signature/fixtures/key.asc");
 pub(super) const OPENPGP_SIGNATURE: &[u8] = include_bytes!("../signature/fixtures/signature.asc");
@@ -193,6 +194,8 @@ fn standards_transition_schedule_pins_late_2026_cnsa_and_nist_milestones() {
         CNSA_2_0_MINIMUM_TRANSPORT_PROTOCOL
     );
     assert_eq!(schedule.minimum_transport_protocol, "TLS 1.3");
+    assert!(schedule.native_ml_dsa_87_verifier_available);
+    assert!(!schedule.fips_validation_claimed);
     assert!(!schedule.upstream_pq_source_signing_available);
 }
 
@@ -263,6 +266,7 @@ fn historical_openpgp_rsa_v4_verifies_offline_and_stays_distinct_from_pq() {
     .expect("historical OpenPGP record verifies offline");
     assert_eq!(verified.record(), &reparsed);
     assert!(!verified.policy_decision().post_quantum_compliant);
+    assert!(!verified.policy_decision().fips_validation_claimed);
     assert_eq!(
         verified.policy_decision().compliance_standing,
         ProvenancePolicyStanding::HistoricalClassicalAcceptedNotPq
@@ -310,6 +314,7 @@ fn historical_alpine_apk_rsa_sha1_verifies_offline_and_stays_distinct_from_pq() 
         )
         .expect("historical Alpine APK record verifies offline");
         assert!(!verified.policy_decision().post_quantum_compliant);
+        assert!(!verified.policy_decision().fips_validation_claimed);
         assert_eq!(
             verified.policy_decision().compliance_standing,
             ProvenancePolicyStanding::HistoricalClassicalAcceptedNotPq
