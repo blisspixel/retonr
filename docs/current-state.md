@@ -168,6 +168,30 @@ without changing model or runtime qualification status:
   findings across 47 catalog rules, `0.00` per 10,000 words, and a 95% upper bound
   of `24.76` per 10,000 words (`insufficient_evidence` until an owner-authorized
   held-out corpus is supplied locally).
+- **Algorithm-agile provenance for retained runtime-source evidence**
+  ([#200](https://github.com/blisspixel/retonr/issues/200)):
+  `rewrite-ollama-package` now emits and verifies schema-versioned canonical
+  `RetainedSourceProvenanceRecord` values (schema version 1) preserving exact
+  immutable byte sizes, `sha256`/`sha384`/`sha512` digests, exact source editions,
+  verified key fingerprints and schemes, preserved historical timestamps, signature
+  suites (`openpgp_rsa_v4_historical`, `rsa_pkcs1_sha1_alpine_historical`,
+  `ml_dsa_87_fips204_prospective`), and authority profiles
+  (`historical_classical_retained_v1` vs `prospective_cnsa_2_0_pq_v1`). Historical
+  Rust 1.97.1 and Alpine 3.23.3 upstream records remain explicitly labeled
+  `historical_classical_retained_v1` / `historical_classical_accepted_not_pq`, are
+  never relabeled as post-quantum, and fail closed with `AlgorithmDowngrade` when
+  presented against `prospective_cnsa_2_0_pq_v1`. Offline verification rejects
+  wrong source bytes, wrong `sha256`/`sha384`/`sha512` digests, wrong keys or
+  fingerprints, malformed or truncated FIPS 204 ML-DSA-87 envelopes (enforcing
+  exact 2,592-byte public keys and 4,627-byte signatures), missing or unknown
+  suites/profiles, noncanonical JSON, and tampered timestamps. Official upstream
+  Rust (`static.rust-lang.org`) and Alpine (`alpinelinux.org`) release channels do
+  not yet publish FIPS 204 ML-DSA-87 signatures for these retained inputs, and no
+  FIPS 204 cryptographic verifier crate or independently rooted PQ trust anchor is
+  admitted yet, so prospective ML-DSA-87 cryptographic verification fails closed
+  (`ProspectivePqVerifierUnavailable`) without invented cryptography or fabricated
+  keys. Local-only runtime isolation and empty production approval roots remain
+  unchanged.
 
 Schema 20 adds `generation_activation_decisions` and the single-slot
 `active_generation_bindings` table to `rewrite-model-store`, with atomic

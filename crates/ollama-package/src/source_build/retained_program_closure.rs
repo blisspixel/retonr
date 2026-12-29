@@ -14,10 +14,12 @@ mod cargo_source;
 mod checksum;
 mod license_evidence;
 mod member;
+mod provenance;
 mod rust_channel;
 mod signature;
 
 use member::{ALPINE_MEMBERS, RUST_MEMBERS, read_and_verify_members, validate_manifest_members};
+use provenance::{ProductionHistoricalInputs, build_production_historical_provenance};
 use rust_channel::verify_rust_channel;
 use signature::{SignatureExpectation, verify_detached_signature};
 
@@ -32,6 +34,19 @@ pub use license_evidence::{
     RetainedProgramLicenseEvidenceError, RetainedProgramLicenseEvidenceLimits,
     RetainedProgramLicenseEvidenceReviewerFacts, VerifiedRetainedProgramLicenseEvidenceClosure,
     verify_retained_program_license_evidence_closure,
+};
+pub use provenance::{
+    AlpinePublicKeyMaterial, CNSA_2_0_ACQUISITION_GATE_DATE, CNSA_2_0_LEGACY_RETIREMENT_DATE,
+    CNSA_2_0_LEGACY_RETIREMENT_UNIX_SECONDS, CNSA_2_0_MINIMUM_TRANSPORT_PROTOCOL,
+    CNSA_2_0_OPERATIONAL_MANDATE_DATE, DateEvidenceKind, FIPS_204_PUBLICATION_UNIX_SECONDS,
+    KeyFingerprintScheme, MAXIMUM_PROVENANCE_RECORD_BYTES, ML_DSA_87_PUBLIC_KEY_BYTES,
+    ML_DSA_87_SIGNATURE_BYTES, NIST_IR_8547_CLASSICAL_DEPRECATION_DATE,
+    NIST_IR_8547_CLASSICAL_DISALLOWANCE_DATE, ProvenancePolicyDecision, ProvenancePolicyStanding,
+    ProvenanceVerificationInput, RETAINED_SOURCE_PROVENANCE_SCHEMA_VERSION, RetainedSourceDigests,
+    RetainedSourceEdition, RetainedSourceProvenanceError, RetainedSourceProvenanceRecord,
+    SignatureSuite, SourceDateEvidence, StandardsTransitionSchedule, VerificationAuthorityProfile,
+    VerifiedKeyIdentity, VerifiedRetainedSourceProvenance, standards_transition_schedule,
+    verify_retained_source_provenance,
 };
 
 /// Domain-separated identity of the exact authenticated Rust and Alpine
@@ -200,6 +215,7 @@ pub struct VerifiedRetainedProgramUpstreamClosure {
     source_input_set_id: ArtifactSetId,
     rust: VerifiedRustReleaseUpstream,
     alpine: VerifiedAlpineReleaseUpstream,
+    provenance_records: Vec<RetainedSourceProvenanceRecord>,
 }
 
 impl VerifiedRetainedProgramUpstreamClosure {
@@ -225,6 +241,31 @@ impl VerifiedRetainedProgramUpstreamClosure {
     #[must_use]
     pub const fn alpine(&self) -> &VerifiedAlpineReleaseUpstream {
         &self.alpine
+    }
+
+    /// Returns the versioned algorithm-agile historical provenance records
+    /// captured during offline verification of this closure.
+    #[must_use]
+    pub fn provenance_records(&self) -> &[RetainedSourceProvenanceRecord] {
+        &self.provenance_records
+    }
+
+    /// Returns the authority profile under which this historical closure was verified.
+    #[must_use]
+    pub const fn provenance_authority_profile(&self) -> VerificationAuthorityProfile {
+        VerificationAuthorityProfile::HistoricalClassicalRetainedV1
+    }
+
+    /// Returns the explicit policy standing for this closure (historical classical, not PQ).
+    #[must_use]
+    pub const fn provenance_compliance_standing(&self) -> ProvenancePolicyStanding {
+        ProvenancePolicyStanding::HistoricalClassicalAcceptedNotPq
+    }
+
+    /// Returns the late-2026 CNSA 2.0 and NIST IR 8547 transition schedule.
+    #[must_use]
+    pub const fn standards_transition_schedule(&self) -> StandardsTransitionSchedule {
+        standards_transition_schedule()
     }
 }
 
@@ -330,7 +371,7 @@ where
         alpine_bytes.required(member::ALPINE_MINIROOTFS)?,
         SignatureExpectation::alpine(),
     )?;
-    alpine_apk::verify_alpine_libgcc_package(
+    let libgcc_spki_sha256 = alpine_apk::verify_alpine_libgcc_package(
         alpine_bytes.required(member::ALPINE_MINIROOTFS)?,
         alpine_bytes.required(member::ALPINE_LIBGCC)?,
     )?;
@@ -338,9 +379,18 @@ where
         alpine_bytes.required(member::ALPINE_MINIROOTFS)?,
         alpine_bytes.required(member::ALPINE_BUSYBOX_APK)?,
     )?;
-    if authenticated_busybox != alpine_bytes.required(member::BUSYBOX_EXECUTABLE)? {
+    if authenticated_busybox.payload != alpine_bytes.required(member::BUSYBOX_EXECUTABLE)? {
         return Err(RetainedProgramUpstreamClosureError::InvalidAlpinePackage);
     }
+    let provenance_records = build_production_historical_provenance(ProductionHistoricalInputs {
+        rust_channel: rust_bytes.required(member::RUST_CHANNEL)?,
+        alpine_minirootfs: alpine_bytes.required(member::ALPINE_MINIROOTFS)?,
+        alpine_libgcc: alpine_bytes.required(member::ALPINE_LIBGCC)?,
+        alpine_libgcc_spki_sha256: libgcc_spki_sha256,
+        alpine_busybox: alpine_bytes.required(member::ALPINE_BUSYBOX_APK)?,
+        alpine_busybox_spki_sha256: authenticated_busybox.spki_sha256,
+    })
+    .map_err(|_| RetainedProgramUpstreamClosureError::InvalidSignature)?;
 
     let rust_id = member::closure_id(b"retained-program-upstream/rust/v1", &RUST_MEMBERS);
     let alpine_id = member::closure_id(b"retained-program-upstream/alpine/v1", &ALPINE_MEMBERS);
@@ -362,6 +412,7 @@ where
         alpine: VerifiedAlpineReleaseUpstream {
             closure_id: alpine_id,
         },
+        provenance_records,
     })
 }
 

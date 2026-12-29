@@ -555,6 +555,20 @@ Controls:
 - Invalidate qualification on artifact, runtime, template, tokenizer, parameter,
   evaluator, calibration, or locked-suite change.
 - Pin code dependencies and continuous-integration tools.
+- Record algorithm-agile provenance for retained runtime-source evidence
+  (`RetainedSourceProvenanceRecord`, schema version 1) binding exact immutable
+  byte sizes, `sha256`/`sha384`/`sha512` digests, source editions, verified key
+  fingerprints, preserved historical timestamps, signature suites, and versioned
+  authority profiles (`historical_classical_retained_v1` vs
+  `prospective_cnsa_2_0_pq_v1`). Keep historical classical RSA evidence strictly
+  separate from prospective CNSA 2.0 / FIPS 204 ML-DSA-87 compliance, reject
+  algorithm downgrades and malformed 2,592-byte public key / 4,627-byte signature
+  envelopes offline, and fail closed on prospective ML-DSA-87 cryptographic
+  verification until upstream release providers publish independently rooted
+  FIPS 204 signatures and a reviewed verifier is pinned before the NIST IR 8547
+  (2030 deprecation / 2035 disallowance) and CNSA 2.0 (Jan 1, 2027 acquisition
+  gate / Dec 31, 2030 legacy retirement / Dec 31, 2031 operational mandate)
+  cutoffs.
 - Run vulnerability and license policy checks.
 - Sign release artifacts and publish checksums and attestations.
 - Separate local and cloud model choices in configuration and traces.
@@ -736,3 +750,5 @@ public beta.
 - [C2PA 2.4](https://spec.c2pa.org/specifications/specifications/2.4/specs/C2PA_Specification.html)
 - [Agent Plugins specification](https://agent-plugins.org/specification)
 - [MCP security best practices](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices)
+- [NIST IR 8547 (Transition to Post-Quantum Cryptography Standards)](https://csrc.nist.gov/pubs/ir/8547/final)
+- [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final)

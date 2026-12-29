@@ -71,24 +71,45 @@ impl ApkExpectation<'static> {
     }
 }
 
+pub(super) const LIBGCC_BUILD_DATE: u64 = 1_761_849_853;
+pub(super) const BUSYBOX_BUILD_DATE: u64 = 1_765_894_768;
+
 struct VerifiedApkPackage {
     payload: Option<Vec<u8>>,
+    spki_sha256: String,
+}
+
+pub(super) struct AuthenticatedBusybox {
+    pub(super) payload: Vec<u8>,
+    pub(super) spki_sha256: String,
 }
 
 pub(super) fn verify_alpine_libgcc_package(
     minirootfs: &[u8],
     package: &[u8],
-) -> Result<(), RetainedProgramUpstreamClosureError> {
-    verify_alpine_package(minirootfs, package, ApkExpectation::libgcc()).map(|_| ())
+) -> Result<String, RetainedProgramUpstreamClosureError> {
+    verify_alpine_package(minirootfs, package, ApkExpectation::libgcc())
+        .map(|verified| verified.spki_sha256)
 }
 
 pub(super) fn verify_alpine_busybox_package(
     minirootfs: &[u8],
     package: &[u8],
-) -> Result<Vec<u8>, RetainedProgramUpstreamClosureError> {
-    verify_alpine_package(minirootfs, package, ApkExpectation::busybox())?
+) -> Result<AuthenticatedBusybox, RetainedProgramUpstreamClosureError> {
+    let verified = verify_alpine_package(minirootfs, package, ApkExpectation::busybox())?;
+    let payload = verified
         .payload
-        .ok_or(RetainedProgramUpstreamClosureError::InvalidAlpinePackage)
+        .ok_or(RetainedProgramUpstreamClosureError::InvalidAlpinePackage)?;
+    Ok(AuthenticatedBusybox {
+        payload,
+        spki_sha256: verified.spki_sha256,
+    })
+}
+
+pub(super) fn extract_alpine_root_key_pem(
+    minirootfs: &[u8],
+) -> Result<Vec<u8>, RetainedProgramUpstreamClosureError> {
+    extract_root_key(minirootfs)
 }
 
 fn verify_alpine_package(
@@ -119,7 +140,7 @@ fn verify_alpine_package(
     let payload = validate_data_tar(&data_tar, expected.payload)?;
 
     let signature_bytes = extract_signature(&signature_tar, expected.signature_size)?;
-    verify_rsa_pkcs1_sha1_public_key_pem(
+    let spki_sha256 = verify_rsa_pkcs1_sha1_public_key_pem(
         &public_key_bytes,
         package
             .get(signature_end..control_end)
@@ -129,7 +150,10 @@ fn verify_alpine_package(
 
     let metadata = extract_metadata(&control_tar)?;
     verify_metadata(&metadata, data, expected)?;
-    Ok(VerifiedApkPackage { payload })
+    Ok(VerifiedApkPackage {
+        payload,
+        spki_sha256,
+    })
 }
 
 fn decode_gzip_member(

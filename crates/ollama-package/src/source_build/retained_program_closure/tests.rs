@@ -194,6 +194,7 @@ fn reviewer_facts_are_exact_and_inert() {
         alpine: VerifiedAlpineReleaseUpstream {
             closure_id: alpine_id,
         },
+        provenance_records: Vec::new(),
     };
     assert_eq!(closure.rust().release(), "1.97.1");
     assert_eq!(closure.rust().channel_date(), "2026-07-16");

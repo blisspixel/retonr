@@ -125,6 +125,7 @@ fn public_verifier_reopens_members_and_requires_one_shared_source_set() {
         alpine: super::super::VerifiedAlpineReleaseUpstream {
             closure_id: Digest::sha256(b"test Alpine upstream"),
         },
+        provenance_records: Vec::new(),
     };
     let inputs = VerifiedRuntimeSourceBuildInputs {
         manifest: fixture.manifest.clone(),
