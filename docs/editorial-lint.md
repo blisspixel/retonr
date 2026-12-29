@@ -253,3 +253,14 @@ material fidelity or false-positive regression.
 Development, calibration, clean-control, and known-watermark fixtures follow the
 separate [evaluation corpus contract](evaluation-corpora.md). Editorial cases never
 receive human or AI authorship labels.
+
+Offline firing-rate audits on locally held licensed human prose use
+`rewrite-eval --lint-controls <MANIFEST> --controls-dir <DIR>` or
+`--lint-writing-samples <LIBRARY>`, with optional `--max-rate-per-10k <RATE>`
+and `--compare-lint-controls <BASELINE_REPORT>` gates. Manifests pin raw file
+and slice SHA-256 digests with `redistribution: "none"`, optional provenance and
+cluster metadata (`cluster_id`, `period`, `source_title`, `canonical_url`,
+`retrieval_date`, `permitted_purpose`, `attribution`, `reviewer_decision`,
+`slice_rule`), and emit content-free rates across all 47 catalog families with
+exact 95% Poisson and Wilson/Clopper-Pearson binomial intervals, requiring at
+least 100,000 words across 30 distinct clusters before reporting `"sufficient"`.

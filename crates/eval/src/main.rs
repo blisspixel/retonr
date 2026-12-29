@@ -435,6 +435,12 @@ struct Cli {
         ]
     )]
     lint_writing_samples: Option<PathBuf>,
+    /// Optional predeclared firing-rate ceiling per 10,000 words for lint control evaluation.
+    #[arg(long, value_name = "RATE")]
+    max_rate_per_10k: Option<String>,
+    /// Optional saved hash-only baseline report JSON for per-family regression comparison.
+    #[arg(long, value_name = "BASELINE_REPORT")]
+    compare_lint_controls: Option<PathBuf>,
     /// Bounded evaluation worker thread count.
     #[arg(long, value_name = "COUNT", default_value_t = DEFAULT_EVALUATION_WORKER_CAP)]
     workers: usize,
@@ -454,6 +460,15 @@ fn main() -> ExitCode {
 }
 
 fn run(mut cli: Cli) -> Result<ExitCode, Box<dyn Error>> {
+    if (cli.max_rate_per_10k.is_some() || cli.compare_lint_controls.is_some())
+        && cli.lint_controls.is_none()
+        && cli.lint_writing_samples.is_none()
+    {
+        return Err(
+            "--max-rate-per-10k and --compare-lint-controls require --lint-controls or --lint-writing-samples"
+                .into(),
+        );
+    }
     if let Some(code) = run_offline_protocol_and_meaning_commands(&cli)? {
         return Ok(code);
     }

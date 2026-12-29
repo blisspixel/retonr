@@ -14,10 +14,23 @@ use thiserror::Error;
 
 use crate::writing_sample_library::WritingSampleLibrary;
 
+#[path = "lint_controls_compare.rs"]
+mod compare;
+#[path = "lint_controls_math.rs"]
+mod math;
 #[path = "lint_controls_stats.rs"]
 mod stats;
 
-pub use stats::{DocumentRateSummary, FamilyRateSummary, LintControlsReport, RegisterRateSummary};
+pub use compare::{
+    LintControlCeilingDecision, LintControlCeilingReport, LintControlComparisonReport,
+    LintControlFamilyDelta, LintControlsEvaluationEnvelope, MAX_LINT_CONTROLS_REPORT_BYTES,
+    compare_lint_control_reports, evaluate_lint_control_ceiling, parse_lint_controls_report,
+    parse_rate_per_10k_hundredths,
+};
+pub use stats::{
+    DocumentRateSummary, FamilyRateSummary, LintControlsReport, RegisterRateSummary,
+    StratumRateSummary,
+};
 use stats::{MeasuredDocument, aggregate_measurements};
 
 /// Schema version for offline lint-control manifests and rate reports.
@@ -74,6 +87,33 @@ pub struct LintControlEntry {
     pub measured_slice_sha256: String,
     /// Exact word count of the measured byte slice.
     pub word_count: usize,
+    /// Optional independence cluster identifier (defaults to `sample_id`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cluster_id: Option<String>,
+    /// Optional era or decade label (for example, `"1990s"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period: Option<String>,
+    /// Optional source work title for local provenance auditing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_title: Option<String>,
+    /// Optional canonical source URL recorded during local acquisition.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub canonical_url: Option<String>,
+    /// Optional local retrieval date (for example, `"2026-04-01"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retrieval_date: Option<String>,
+    /// Optional permitted evaluation purpose recorded under data policy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permitted_purpose: Option<String>,
+    /// Optional required attribution notice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attribution: Option<String>,
+    /// Optional reviewer disposition recorded for data-policy sign-off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reviewer_decision: Option<String>,
+    /// Optional deterministic slice-selection rule label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slice_rule: Option<String>,
 }
 
 /// Failure while validating or measuring offline lint-control inputs.
@@ -227,9 +267,13 @@ pub fn verify_and_measure_lint_controls(
             sample_id: entry.sample_id.clone(),
         })?;
         let slice = verified_slice(&text, entry)?;
+        let cluster_id = entry.cluster_id.as_deref().unwrap_or(&entry.sample_id);
+        let period = entry.period.as_deref().unwrap_or("unspecified");
         measured.push(measure_slice(
             &entry.sample_id,
+            cluster_id,
             &entry.register,
+            period,
             &entry.language,
             slice,
         )?);
@@ -253,9 +297,16 @@ pub fn measure_writing_sample_library_lint_rates(
 ) -> Result<LintControlsReport, LintControlError> {
     let mut measured = Vec::with_capacity(library.samples.len());
     for sample in &library.samples {
+        let cluster_id = sample.source_title.as_deref().unwrap_or(&sample.id);
+        let period = sample.year.map_or_else(
+            || "unspecified".to_owned(),
+            |year| format!("{}s", (year / 10) * 10),
+        );
         measured.push(measure_slice(
             &sample.id,
+            cluster_id,
             &sample.channel,
+            &period,
             &sample.language,
             &sample.excerpt,
         )?);
@@ -306,6 +357,28 @@ fn validate_manifest(manifest: &LintControlManifest) -> Result<(), LintControlEr
         if !slices.insert(entry.measured_slice_sha256.to_ascii_lowercase()) {
             return Err(LintControlError::InvalidField("duplicate_measured_slice"));
         }
+        validate_optional_entry_fields(entry)?;
+    }
+    Ok(())
+}
+
+fn validate_optional_entry_fields(entry: &LintControlEntry) -> Result<(), LintControlError> {
+    for (field, value, limit) in [
+        ("cluster_id", entry.cluster_id.as_deref(), 256),
+        ("period", entry.period.as_deref(), 256),
+        ("source_title", entry.source_title.as_deref(), 1_024),
+        ("canonical_url", entry.canonical_url.as_deref(), 1_024),
+        ("retrieval_date", entry.retrieval_date.as_deref(), 256),
+        ("permitted_purpose", entry.permitted_purpose.as_deref(), 256),
+        ("attribution", entry.attribution.as_deref(), 1_024),
+        ("reviewer_decision", entry.reviewer_decision.as_deref(), 256),
+        ("slice_rule", entry.slice_rule.as_deref(), 256),
+    ] {
+        if let Some(text) = value
+            && !valid_bounded_metadata(text, limit)
+        {
+            return Err(LintControlError::InvalidField(field));
+        }
     }
     Ok(())
 }
@@ -345,7 +418,9 @@ fn verified_slice<'a>(
 
 fn measure_slice(
     sample_id: &str,
+    cluster_id: &str,
     register: &str,
+    period: &str,
     language: &str,
     slice: &str,
 ) -> Result<MeasuredDocument, LintControlError> {
@@ -362,7 +437,9 @@ fn measure_slice(
     }
     Ok(MeasuredDocument {
         sample_id: sample_id.to_owned(),
+        cluster_id: cluster_id.to_owned(),
         register: register.to_owned(),
+        period: period.to_owned(),
         language: language.to_owned(),
         words: count_words(slice),
         findings_by_rule,
@@ -418,9 +495,13 @@ fn resolve_contained_file(root: &Path, relative_path: &str) -> Result<PathBuf, L
 }
 
 fn valid_metadata_field(value: &str) -> bool {
+    valid_bounded_metadata(value, 256)
+}
+
+fn valid_bounded_metadata(value: &str, max_bytes: usize) -> bool {
     let trimmed = value.trim();
     !trimmed.is_empty()
-        && trimmed.len() <= 256
+        && trimmed.len() <= max_bytes
         && !trimmed.chars().any(|ch| {
             ch.is_control()
                 || matches!(

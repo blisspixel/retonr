@@ -9,16 +9,19 @@ use std::{
 };
 
 use rewrite_eval::{
-    MAX_BASELINE_DEFINITION_BYTES, MAX_CLAIM_SHADOW_CALIBRATION_BYTES, MAX_EDITORIAL_CORPUS_BYTES,
-    MAX_EVALUATION_SUITE_BYTES, MAX_HYBRID_SCORECARD_BYTES,
+    LintControlsEvaluationEnvelope, LintControlsReport, MAX_BASELINE_DEFINITION_BYTES,
+    MAX_CLAIM_SHADOW_CALIBRATION_BYTES, MAX_EDITORIAL_CORPUS_BYTES, MAX_EVALUATION_SUITE_BYTES,
+    MAX_HYBRID_SCORECARD_BYTES, MAX_LINT_CONTROLS_REPORT_BYTES,
     MAX_LOCAL_OLLAMA_ATTESTED_PREFLIGHT_PLAN_BYTES, MAX_LOCAL_OLLAMA_BOUND_PREFLIGHT_PLAN_BYTES,
     MAX_LOCAL_OLLAMA_PREFLIGHT_PLAN_BYTES, MAX_WATERMARK_RESEARCH_BYTES,
     MAX_WRITING_SAMPLE_LIBRARY_BYTES, build_editorial_projection_report,
-    build_stage_one_smoke_projection_report, evaluate_corpus_against_linter, lint_text,
+    build_stage_one_smoke_projection_report, compare_lint_control_reports,
+    evaluate_corpus_against_linter, evaluate_lint_control_ceiling, lint_text,
     measure_writing_sample_library_lint_rates, parse_baseline_definition,
     parse_claim_shadow_calibration, parse_editorial_corpus, parse_hybrid_scorecard_plan,
-    parse_judge_observation_batch, parse_local_ollama_attested_preflight_plan,
-    parse_local_ollama_bound_preflight_plan, parse_local_ollama_preflight_plan, parse_suite,
+    parse_judge_observation_batch, parse_lint_controls_report,
+    parse_local_ollama_attested_preflight_plan, parse_local_ollama_bound_preflight_plan,
+    parse_local_ollama_preflight_plan, parse_rate_per_10k_hundredths, parse_suite,
     parse_watermark_research_corpus, parse_writing_sample_library, run_attached_baseline,
     run_claim_shadow_calibration, run_hybrid_scorecard, run_local_ollama_attested_preflight,
     run_local_ollama_bound_preflight, run_local_ollama_preflight, run_meaning_check_suite,
@@ -141,15 +144,13 @@ pub(super) fn run_lint_commands(cli: &Cli) -> Result<Option<ExitCode>, Box<dyn E
             .as_deref()
             .ok_or("--controls-dir is required with --lint-controls")?;
         let report = verify_and_measure_lint_controls(path, dir)?;
-        print_json(&report)?;
-        return Ok(Some(ExitCode::SUCCESS));
+        return Ok(Some(emit_lint_controls_report(cli, report)?));
     }
     if let Some(path) = &cli.lint_writing_samples {
         let input = read_bounded_utf8(path, MAX_WRITING_SAMPLE_LIBRARY_BYTES)?;
         let library = parse_writing_sample_library(&input)?;
         let report = measure_writing_sample_library_lint_rates(&library)?;
-        print_json(&report)?;
-        return Ok(Some(ExitCode::SUCCESS));
+        return Ok(Some(emit_lint_controls_report(cli, report)?));
     }
     if let Some(path) = &cli.lint_corpus {
         let input = read_bounded_utf8(path, MAX_EDITORIAL_CORPUS_BYTES)?;
@@ -273,6 +274,59 @@ fn block_on_with_cancellation<T: serde::Serialize, E: Into<Box<dyn Error>>>(
 fn parse_artifact_id(value: &str) -> Result<ArtifactId, Box<dyn Error>> {
     let digest = Digest::from_sha256_hex(value).map_err(|_| "invalid artifact id")?;
     Ok(ArtifactId::from_digest(digest))
+}
+
+fn emit_lint_controls_report(
+    cli: &Cli,
+    report: LintControlsReport,
+) -> Result<ExitCode, Box<dyn Error>> {
+    if cli.max_rate_per_10k.is_none() && cli.compare_lint_controls.is_none() {
+        print_json(&report)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    let ceiling_evaluation = match cli.max_rate_per_10k.as_deref() {
+        Some(raw) => {
+            let max_hundredths = parse_rate_per_10k_hundredths(raw)?;
+            Some(evaluate_lint_control_ceiling(&report, max_hundredths))
+        }
+        None => None,
+    };
+    let baseline_comparison = match cli.compare_lint_controls.as_deref() {
+        Some(baseline_path) => {
+            if std::fs::symlink_metadata(baseline_path)?
+                .file_type()
+                .is_symlink()
+            {
+                return Err(format!(
+                    "symlink refused in baseline report path `{}`",
+                    baseline_path.display()
+                )
+                .into());
+            }
+            let baseline_json = read_bounded_utf8(baseline_path, MAX_LINT_CONTROLS_REPORT_BYTES)?;
+            let baseline = parse_lint_controls_report(&baseline_json)?;
+            Some(compare_lint_control_reports(&baseline, &report))
+        }
+        None => None,
+    };
+    let passed = ceiling_evaluation
+        .as_ref()
+        .is_none_or(|evaluation| evaluation.passed)
+        && baseline_comparison
+            .as_ref()
+            .is_none_or(|comparison| comparison.passed);
+    let envelope = LintControlsEvaluationEnvelope {
+        report,
+        ceiling_evaluation,
+        baseline_comparison,
+        passed,
+    };
+    print_json(&envelope)?;
+    Ok(if passed {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
 }
 
 fn print_json<T: serde::Serialize>(value: &T) -> Result<(), Box<dyn Error>> {
