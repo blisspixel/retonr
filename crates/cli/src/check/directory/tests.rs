@@ -16,6 +16,7 @@ fn request(source: &Path, candidate: &Path) -> CheckRequest {
         confirmed: false,
         inspection: super::super::CheckInspection {
             diff: false,
+            diff_context: super::super::inspect::DiffContext::Full,
             dry_run: true,
             trace: None,
         },

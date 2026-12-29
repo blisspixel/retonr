@@ -58,7 +58,9 @@ fn validate_directory_invocation(request: &RewriteRequest) -> Result<(), RunFail
     if request.artifact_id.is_some() {
         return Err(usage("directory dry-run does not select an artifact"));
     }
-    if request.inspection.diff {
+    if request.inspection.diff
+        || request.inspection.diff_context != crate::check::inspect::DiffContext::Full
+    {
         return Err(usage("directory dry-run does not write a document diff"));
     }
     if request.inspection.trace.is_some() {

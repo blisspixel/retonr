@@ -67,6 +67,7 @@ fn validate_request(request: &CheckRequest) -> Result<(), RunFailure> {
         || request.in_place.requested
         || request.in_place.backup
         || request.inspection.diff
+        || request.inspection.diff_context != super::inspect::DiffContext::Full
         || request.inspection.trace.is_some()
         || request.raw_terminal
         || request.confirmed

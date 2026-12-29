@@ -86,6 +86,7 @@ impl CheckTraversal {
 /// Optional inspection views that do not change acceptance.
 pub(crate) struct CheckInspection {
     pub(crate) diff: bool,
+    pub(crate) diff_context: inspect::DiffContext,
     pub(crate) dry_run: bool,
     pub(crate) trace: Option<PathBuf>,
 }
@@ -283,6 +284,7 @@ fn publish_check(
     if let Some(diff_source) = source_for_diff {
         inspect::write_diff(
             &inspect::SafeDiff::compare(diff_source, &result.output),
+            request.inspection.diff_context,
             ReportTarget::Diagnostic,
             CommandName::Check,
         )?;
