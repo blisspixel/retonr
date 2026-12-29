@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn cancelled_future_transitions_from_pending_to_ready() {
         let token = CancellationToken::new();
-        let mut future = Box::pin(token.cancelled());
+        let mut future = std::pin::pin!(token.cancelled());
         let waker = Waker::noop();
         let mut context = Context::from_waker(waker);
         assert!(matches!(future.as_mut().poll(&mut context), Poll::Pending));
