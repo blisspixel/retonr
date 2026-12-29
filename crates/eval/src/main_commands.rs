@@ -25,7 +25,8 @@ use rewrite_eval::{
     parse_watermark_research_corpus, parse_writing_sample_library, run_attached_baseline,
     run_claim_shadow_calibration, run_hybrid_scorecard, run_local_ollama_attested_preflight,
     run_local_ollama_bound_preflight, run_local_ollama_preflight, run_meaning_check_suite,
-    run_scope_check_suite, run_suite_with_concurrency, verify_and_measure_lint_controls,
+    run_redundant_explanation_check, run_scope_check_suite, run_suite_with_concurrency,
+    verify_and_measure_lint_controls,
 };
 use rewrite_model::ArtifactId;
 use rewrite_types::{CancellationToken, Digest};
@@ -68,6 +69,15 @@ pub(super) fn run_offline_protocol_and_meaning_commands(
     }
     if cli.scope_check {
         let report = run_scope_check_suite(cli.workers);
+        print_json(&report)?;
+        return Ok(Some(if report.is_success() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        }));
+    }
+    if cli.redundant_explanation_check {
+        let report = run_redundant_explanation_check(cli.workers);
         print_json(&report)?;
         return Ok(Some(if report.is_success() {
             ExitCode::SUCCESS

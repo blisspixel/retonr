@@ -24,6 +24,7 @@ mod local_ollama_model_binding;
 mod local_ollama_preflight;
 mod meaning_check;
 mod protocol_projection;
+mod redundant_explanation;
 mod scope_check;
 mod suite;
 mod verified_candidate_batch;
@@ -217,6 +218,15 @@ pub use protocol_projection::{
     build_editorial_projection_report, build_stage_one_smoke_projection_report,
     project_editorial_corpora_suite, project_full_checked_in_editorial_suite,
     project_stage_one_smoke_suite, project_stage_two_editorial_suite, project_suite_repetitions,
+};
+pub use redundant_explanation::{
+    BriefApplicability, BriefContext, CaseClassMetrics, PassageCaseKind,
+    ProvisionalLinkedObservation, REDUNDANT_EXPLANATION_NOTICE,
+    REDUNDANT_EXPLANATION_SCHEMA_VERSION, RedundantExplanationClaimBoundaries,
+    RedundantExplanationPassage, RedundantExplanationProvenance, RedundantExplanationReport,
+    RedundantExplanationSummary, Register, RegisterArmMetrics, ReviewArmReport, ReviewOption,
+    builtin_redundant_explanation_passages, observe_redundant_explanations,
+    run_redundant_explanation_check, run_redundant_explanation_with_passages,
 };
 pub use scope_check::{
     ArmComparisonReport, ArmFamilyMetrics, BoundaryControlSummary, ClauseAnchorObservation,
