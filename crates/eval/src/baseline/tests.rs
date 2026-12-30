@@ -21,7 +21,7 @@ use crate::{EvaluationSuite, parse_suite};
 const NO_REWRITE_DEFINITION: &str = include_str!("../../fixtures/no_rewrite_baseline_v1.json");
 
 fn block_ready<T>(future: impl Future<Output = T>) -> T {
-    let mut future = Box::pin(future);
+    let mut future = std::pin::pin!(future);
     let waker = Waker::noop();
     let mut context = Context::from_waker(waker);
     match future.as_mut().poll(&mut context) {

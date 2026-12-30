@@ -18,6 +18,10 @@ TARGETS = (
     "x86_64-pc-windows-msvc",
 )
 MAX_LEGAL_BYTES = 2 * 1024 * 1024
+# Rust 1.101 COPYRIGHT-library.html is 2599602 bytes; crate archives stay at
+# MAX_LEGAL_BYTES. This bound still rejects share/doc/rust/COPYRIGHT.html,
+# which is the full compiler distribution notice rather than the library notice.
+MAX_RUST_LEGAL_BYTES = 8 * 1024 * 1024
 LEGAL_PREFIXES = ("LICENSE", "LICENCE", "COPYING", "NOTICE", "COPYRIGHT")
 LEGAL_FILE_NAMES = frozenset(("AUTHORS", "OFL.TXT", "UFL.TXT"))
 # These shipped font notices have asset names rather than license prefixes.
@@ -32,8 +36,8 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def legal_bytes(data):
-    if not data or len(data) > MAX_LEGAL_BYTES or b"\0" in data:
+def legal_bytes(data, max_bytes=MAX_LEGAL_BYTES):
+    if not data or len(data) > max_bytes or b"\0" in data:
         raise ValueError("invalid or excessive legal material")
     data.decode("utf-8")
     return data
@@ -155,7 +159,10 @@ def rust_materials(sysroot):
     paths += sorted((root / "licenses").glob("*.txt"))
     if not all((root / "licenses" / name).is_file() for name in ["MIT.txt", "Apache-2.0.txt"]):
         raise ValueError("Rust distribution legal texts missing")
-    return [(str(path.relative_to(root)), legal_bytes(path.read_bytes())) for path in paths]
+    return [
+        (str(path.relative_to(root)), legal_bytes(path.read_bytes(), MAX_RUST_LEGAL_BYTES))
+        for path in paths
+    ]
 
 
 def document(target, packages, cargo_home, repo, sysroot):

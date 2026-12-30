@@ -184,6 +184,21 @@ class PackagingTests(unittest.TestCase):
             with self.assertRaises((ValueError, UnicodeDecodeError)):
                 notices.legal_bytes(body)
 
+    def test_rust_library_copyright_may_exceed_crate_legal_bound(self):
+        sysroot = self.rust()
+        path = sysroot / "share/doc/rust/COPYRIGHT-library.html"
+        body = b"<p>" + (b"attribution " * ((notices.MAX_LEGAL_BYTES // 12) + 64)) + b"</p>\n"
+        self.assertGreater(len(body), notices.MAX_LEGAL_BYTES)
+        self.assertLessEqual(len(body), notices.MAX_RUST_LEGAL_BYTES)
+        path.write_bytes(body)
+        materials = notices.rust_materials(sysroot)
+        self.assertEqual(materials[0], ("COPYRIGHT-library.html", body))
+        with self.assertRaises(ValueError):
+            notices.legal_bytes(body)
+        path.write_bytes(b"a" * (notices.MAX_RUST_LEGAL_BYTES + 1))
+        with self.assertRaises(ValueError):
+            notices.rust_materials(sysroot)
+
 
 if __name__ == "__main__":
     unittest.main()
