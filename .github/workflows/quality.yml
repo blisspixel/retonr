@@ -96,7 +96,7 @@ jobs:
         id: nextest
         if: steps.rust_workspace.outputs.exists == 'true'
         continue-on-error: true
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908
         with:
           tool: cargo-nextest@0.9.143
 
@@ -526,7 +526,7 @@ jobs:
 
       - name: Install coverage tooling
         if: steps.rust_workspace.outputs.exists == 'true'
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908
         with:
           tool: cargo-llvm-cov@0.8.7
 
@@ -842,7 +842,7 @@ jobs:
       - name: Install fuzz tooling
         id: fuzz_tooling
         continue-on-error: true
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908
         with:
           tool: cargo-fuzz@0.13.2
 
@@ -902,13 +902,13 @@ jobs:
 
       - name: Install dependency policy tool
         if: steps.rust_policy.outputs.exists == 'true'
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908
         with:
           tool: cargo-deny@0.20.2
 
       - name: Install advisory audit tool
         if: steps.rust_policy.outputs.exists == 'true'
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908
         with:
           tool: cargo-audit@0.22.2
 
